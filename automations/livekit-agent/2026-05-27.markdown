@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-05-26 07:00 UTC — 2026-05-27 07:00 UTC**（与每日 cron 触发对齐）
+
+来源：`main` 分支 4 次合并提交（[livekit/agents](https://github.com/livekit/agents)）；本仓库无依赖/安全类变更。
+
+---
+
+## 要点变更
+
+- **OpenAI Realtime 支持用户转写流式增量**（[#5859](https://github.com/livekit/agents/pull/5859)）：接入 `conversation.item.input_audio_transcription.delta`，以 `InputTranscriptionCompleted(is_final=False)` 逐词推送用户转写；此前 `.delta` 分支为 `pass`。影响：使用 `gpt-realtime-whisper` 等模型的应用可实时展示用户字幕，与 agents-js [#1581](https://github.com/livekit/agents-js/pull/1581) 对齐。
+
+- **工具参数校验统一为 `ToolError` 契约**（[#5807](https://github.com/livekit/agents/pull/5807)）：`prepare_function_arguments` 集中处理 `ValidationError` / `ValueError` / `TypeError`；可选写回 `fnc_call.arguments` 的合法 JSON，避免 Vertex/OpenAI 在下一轮因畸形 JSON 返回 5xx。影响：LLM 工具调用失败时错误信息更一致，对话历史中的参数更可序列化。
+
+- **`clear_user_turn()` 未重置轮次追踪器**（[#5857](https://github.com/livekit/agents/pull/5857)，修复 [#5851](https://github.com/livekit/agents/issues/5851)）：取消 PTT 等场景下，上一轮的词数/时长会累加到下一轮，在配置 `user_turn_limit` 时可能误触发 `max_words` / `max_duration`。修复：在 `audio_recognition.clear_user_turn()` 中重建 `_UserTurnTracker`。
+
+- **Agent handoff 期间抑制 `on_user_turn_exceeded`**（[#5858](https://github.com/livekit/agents/pull/5858)，关闭 [#5852](https://github.com/livekit/agents/issues/5852)）：在入口与 `_user_turn_exceeded_task` 等待后双重检查，避免切换 agent 时误触发用户轮次超限回调。影响：多 agent 工作流在 handoff 时行为更稳定。
+
+- **测试覆盖加强**：`tests/test_user_turn_exceeded.py` 新增 clear/handoff 场景；`tests/test_tools.py` 扩展 `ToolError` 断言；OpenAI realtime 测试随增量转写事件更新。
+
+---
+
+## Watchlist
+
+1. **Realtime 增量转写**：新 accumulator 在 `item.deleted` 与重连时清理；若自定义监听 `input_audio_transcription_*` 事件，需确认对 `is_final=False` 部分结果的处理逻辑（此前可能只见过 final）。
+
+2. **`user_turn_limit` + PTT/多 agent**：本轮两处 voice 修复均触及轮次边界；若生产环境同时使用 `clear_user_turn`、`agent handoff` 与 `user_turn_limit`，建议在集成环境回归一轮端到端对话。
+
+3. **`ToolError` 行为变更**：工具参数校验失败统一走 `ToolError` 文案；依赖旧有异常类型或错误字符串做分支的下游代码需核对（`generation.py` / `tool_proxy.py` 有重构）。
