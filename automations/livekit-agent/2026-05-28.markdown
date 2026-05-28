@@ -1,0 +1,29 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-05-27 00:02 UTC — 2026-05-28 00:02 UTC**（与每日 cron 触发对齐）
+
+来源：`main` 分支 **3** 次合并提交（[livekit/agents](https://github.com/livekit/agents)）；本窗口内无依赖升级、安全补丁或 CI 配置变更。自 2026-05-27 07:00 UTC 上一版日报发布后，`main` 无新增合并。
+
+---
+
+## 要点变更
+
+- **OpenAI Realtime 用户转写支持流式增量**（[#5859](https://github.com/livekit/agents/pull/5859)，`541d844e`）：处理 `conversation.item.input_audio_transcription.delta`，按 `(item_id, content_index)` 累积并以 `InputTranscriptionCompleted(is_final=False)` 推送；此前 `.delta` 分支为 `pass`。影响：使用 OpenAI Realtime 的应用可实时展示用户字幕，与 agents-js 行为对齐。
+
+- **Agent handoff 期间抑制 `on_user_turn_exceeded`**（[#5858](https://github.com/livekit/agents/pull/5858)，`7b7d131e`）：在 `AgentActivity.on_user_turn_exceeded` 入口及 `_user_turn_exceeded_task` 等待后双重检查 `_scheduling_paused` / `_new_turns_blocked`，避免 `update_agent()` 切换窗口内旧 activity 误触发超限回调。影响：多 agent 工作流 handoff 时减少旧 agent 抢答、延迟切换的问题。
+
+- **`clear_user_turn()` 后重置轮次追踪器**（[#5857](https://github.com/livekit/agents/pull/5857)，`f9b68de7`）：在 `audio_recognition.clear_user_turn()` 中重建 `_UserTurnTracker`，避免 PTT 取消等场景下上一轮词数/时长累加到下一轮。影响：配置 `user_turn_limit`（`max_words` / `max_duration`）时边界判断更准确。
+
+- **测试补强**：`tests/test_user_turn_exceeded.py` 新增 clear_user_turn 与 handoff 场景（约 +141 行）；OpenAI realtime 测试随增量转写事件更新（`tests/test_realtime/test_realtime.py`）。
+
+---
+
+## Watchlist
+
+1. **Realtime 增量转写**：监听方需处理 `is_final=False` 的部分转写；accumulator 在 item 删除与 session 重连时清理——自定义 UI/日志逻辑应验证不会重复展示或遗漏 final。
+
+2. **`user_turn_limit` 组合场景**：本轮两处 voice 修复均触及轮次边界；生产环境若同时使用 `clear_user_turn`、agent handoff 与 `user_turn_limit`，建议在集成环境做一轮端到端回归。
+
+3. **发布节奏**：本 24h 窗口变更已全部合入且自上一版日报后无新提交；若依赖昨日 digest 中的 ToolError / Google AI Platform 等变更（#5807、#5843 等），其合入时间早于本窗口起点，升级时需单独核对 release notes。
