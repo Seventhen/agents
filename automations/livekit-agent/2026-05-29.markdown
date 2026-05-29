@@ -1,0 +1,29 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-05-28 00:02 UTC — 2026-05-29 00:02 UTC**（与每日 cron 触发对齐）
+
+来源：[livekit/agents](https://github.com/livekit/agents) `main` 分支 **2** 次合并（`e3e992f9`、`99d81a1d`）；[Seventhen/agents](https://github.com/Seventhen/agents) 本窗口内 **0** 次提交。本窗口无依赖升级、安全补丁或 CI 配置变更。`livekit-agents@1.5.14` 发布于 2026-05-27，不在本窗口内。
+
+---
+
+## 要点变更
+
+- **Cartesia Ink-2 STT 合入**（[#5827](https://github.com/livekit/agents/pull/5827)，`99d81a1d`，合并于 2026-05-28 21:26 UTC）：在既有 `cartesia.STT()` 上支持 Ink-2 API（含 turn detection），新增 `AutoFinalizeRecognizeStream` 与 `legacy_recognize_stream` 分流（`stt.py` +1413/-359 行量级重构）。**英语默认模型改为 `ink-2`**，会发出 `START_OF_SPEECH`、`INTERIM_TRANSCRIPT`、`PREFLIGHT_TRANSCRIPT`、`END_OF_SPEECH`；不再支持 aligned transcripts。`update_options(model=...)` 变为 no-op。影响：使用 Cartesia STT 的语音 agent 在升级后默认行为与事件流可能变化；需显式指定 `ink-whisper` 才能保持旧路径。
+
+- **OpenAI Realtime 不完整响应日志增强**（[#5873](https://github.com/livekit/agents/pull/5873)，`e3e992f9`，合并于 2026-05-28 02:28 UTC，closes [#5808](https://github.com/livekit/agents/issues/5808)）：在 `realtime_model.py` 的 `_handle_response_done_but_not_complete` 中，当 `status` 为 `cancelled` 或 `incomplete` 时，将 `status_details.type` / `status_details.reason` 写入 debug 日志与 `extra` 字段（`event_response_status_type`、`event_response_status_reason`）。影响：仅可观测性，无 API 行为变更。
+
+- **Cartesia 示例与测试**：新增 `examples/other/cartesia.py`（+131 行）；`tests/test_stt.py` 仅 +1 行——Ink-2 路径的自动化覆盖相对有限，主要依赖 PR 描述中的手工验证（`ink-2` / `ink-whisper`）。
+
+- **Fork 同步状态**：`Seventhen/agents` 的 `main` 仍停在 `f9b68de7`（含 #5857–#5859 的 voice 修复），尚未包含本窗口上游的 Cartesia / OpenAI 日志变更。
+
+---
+
+## Watchlist
+
+1. **Cartesia 默认模型切换**：未显式配置模型的英语部署会在升级后静默切到 `ink-2`；若依赖 aligned transcripts 或 `update_options(model=...)` 热切换，需在集成环境验证并考虑 pin `ink-whisper`。
+
+2. **Fork 与上游差距**：本仓库 `main` 落后 [livekit/agents main](https://github.com/livekit/agents) 至少 2 个合并提交（#5873、#5827）及更早未同步项（如 #5870 1.5.14 发布相关提交）；拉取上游前请核对 release notes 与插件版本。
+
+3. **Ink-2 回归面**：STT 事件语义与 VAD/turn detection 交互变更较大；生产 rollout 建议对照 `examples/other/cartesia.py` 做端到端语音轮次测试，并关注 PR 中提到的 flush / reconnect 边界修复是否覆盖你的 PTT 场景。
