@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-05-29 00:01 UTC — 2026-05-30 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27 的 4 次合并（[#5857](https://github.com/livekit/agents/pull/5857)–[#5859](https://github.com/livekit/agents/pull/5859) 等），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后约 24 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **17 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **双版本发布：稳定版 1.5.15 与 RC 1.6.0.rc2**（[#5896](https://github.com/livekit/agents/pull/5896)、[#5891](https://github.com/livekit/agents/pull/5891)）：同日合并两个 PyPI 发布 PR（分别 140/138 个文件变更）。影响：生产环境需明确 pin 版本；若已跟进 1.6 RC，需关注 RC 与 1.5.15 行为差异及回滚路径。
+
+- **Responses API 与 xAI/Grok 工具链修复**（[#5865](https://github.com/livekit/agents/pull/5865)、[#5892](https://github.com/livekit/agents/pull/5892)、[#5884](https://github.com/livekit/agents/pull/5884)）：`to_responses_fnc_ctx` 不再硬编码 `OpenAITool`，provider 工具可正确序列化；`provider_tool_type` 改为可选；函数工具排序使顺序稳定。影响：使用 Grok `WebSearch`/`XSearch` 等 provider 工具的应用此前可能“静默未搜索”；升级后应验证工具是否真正到达 API。
+
+- **作业关闭与 SIP/AMD 可靠性**（[#5875](https://github.com/livekit/agents/pull/5875)、[#5848](https://github.com/livekit/agents/pull/5848)）：`AgentSession.aclose()` 在 job shutdown 时增加 **60s 超时**，避免卡死导致 `JobContext` shutdown 回调永不执行；AMD 将 **no-speech 计时器推迟到 SIP 已接听**，避免振铃/早期媒体污染分类。影响：电话场景误报/超时行为应改善；若自定义 `on_exit` 或 provider `aclose` 很慢，日志中可能出现 aclose 超时。
+
+- **OpenAI Realtime 与 Google Gemini 配置对齐**（[#5895](https://github.com/livekit/agents/pull/5895)、[#5675](https://github.com/livekit/agents/pull/5675)、[#5893](https://github.com/livekit/agents/pull/5893)）：Realtime 在未传 `base_url` 时改为读取 `OPENAI_BASE_URL` 环境变量（与 LLM/STT 路径一致）；Gemini `LLM` 新增 `cached_content` 显式上下文缓存选项，并补充 cache 相关警告。影响：自建/代理 OpenAI 端点的 Realtime 部署无需再硬编码 base URL；使用 Gemini 缓存需按新参数与警告配置。
+
+- **新插件与 TTS/STT 能力扩展**（[#3233](https://github.com/livekit/agents/pull/3233)、[#5799](https://github.com/livekit/agents/pull/5799)、[#5878](https://github.com/livekit/agents/pull/5878)）：新增 **Respeecher TTS** 插件；SmallestAI 支持 Lightning v3.1 Pro 与 WebSocket 流式；Gradium STT 增加 `language` 选项。影响：多供应商选型面扩大；新插件需单独配置 API 与合规（Respeecher 强调 voice consent）。
+
+- **依赖与 AWS 工具序列化**（[#5882](https://github.com/livekit/agents/pull/5882)、[#5850](https://github.com/livekit/agents/pull/5850)）：`bithuman` 上界放宽至 `<3` 以兼容 SDK 2.x；Bedrock 在省略 `toolConfig` 时扁平化 tool blocks。影响：与 bithuman 2.x 共存的安装冲突应缓解；AWS 工具调用路径需回归。
+
+- **内部调试与测试基建**（[#5855](https://github.com/livekit/agents/pull/5855)、[#5632](https://github.com/livekit/agents/pull/5632)）：`DebugMessage` 经 remote-session wire 传递（内部 API，非用户面向）；测试更多改用 Inference（AGT-2304）。影响：CLI/调试器集成方需知 wire 协议变更；CI/本地测试环境可能更依赖 Inference 可用性。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游漂移**：本仓库 `main` 两日无合并，上游已发布 **1.5.15** 与 **1.6.0.rc2** 并含 IPC/AMD/LLM 多项修复；若生产基于本 fork，需计划 rebase/merge 或显式 cherry-pick，避免长期停留在 5/27 快照。
+
+2. **1.6 RC + 双发布同日**：RC 与 patch 发布并行，升级前核对 changelog、破坏性变更及插件 pin；避免混用 1.5.x 与 1.6 RC 依赖树。
+
+3. **SIP/AMD 与 session 关闭超时**：[#5848](https://github.com/livekit/agents/pull/5848)、[#5875](https://github.com/livekit/agents/pull/5875) 改变计时与关闭语义；电话机器人与长 `on_exit` 场景建议在预发环境做端到端挂断与 no-speech 回归。
