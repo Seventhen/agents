@@ -1,0 +1,33 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-05-30 00:00 UTC — 2026-05-31 00:00 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27 的合并（[#5857](https://github.com/livekit/agents/pull/5857)–[#5859](https://github.com/livekit/agents/pull/5859) 等），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后 29 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **5 个已合并 PR**（均在 2026-05-30 18:52–18:53 UTC 批量合并）；无新版本发布、无依赖/安全类变更。以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **工作流 DTMF 用户打断修复**（[#5900](https://github.com/livekit/agents/pull/5900)）：`GetDtmfTask.on_enter` 误将 `_on_user_state_changed` 绑定到 `agent_state_changed`（应为 `user_state_changed`），导致用户开始说话时无法取消待处理的 DTMF 回复。影响：使用电话/DTMF 工作流的场景，用户语音打断可能失效；升级后应验证 IVR 场景下的 preemption 行为。
+
+- **ToolError 契约在示例中的对齐**（[#5904](https://github.com/livekit/agents/pull/5904)）：`realtime_joke_teller` 示例中 `get_weather`、`search_web`、`tell_joke` 在异常时 **return** 了 `ToolError` 而非 **raise**，LLM 会将失败当作成功返回值。影响：直接复制该示例的 agent 可能无法向模型正确反馈工具失败；与近期 [#5807](https://github.com/livekit/agents/pull/5807)/[#5846](https://github.com/livekit/agents/pull/5846) 统一的 ToolError 契约不一致。
+
+- **ANAM Avatar 示例环境变量校验修复**（[#5901](https://github.com/livekit/agents/pull/5901)）：`ANAM_AVATAR_ID` 守卫误检查了 `anam_api_key`，在 API key 已设但 avatar ID 缺失时会静默通过并向下游传递 `avatarId=None`。影响：ANAM avatar 部署者若仅配置部分 env，此前会得到难以排查的下游错误而非早期 `ValueError`。
+
+- **OpenAI Realtime `process_base_url` 测试回归防护**（[#5903](https://github.com/livekit/agents/pull/5903)）：`test_process_base_url` 中一处断言因尾随逗号变成 1-tuple，**始终为真**，可能掩盖 `wss://` URL 处理回归。影响：测试本身无用户面行为变更，但说明前日 [#5895](https://github.com/livekit/agents/pull/5895) 引入的 `OPENAI_BASE_URL` 支持缺乏有效断言保护；自建/代理端点部署应手动冒烟验证。
+
+- **README 文档片段语法修复**（[#5905](https://github.com/livekit/agents/pull/5905)）：`StoryAgent` 初始化缺少逗号、`async with AgentSession` 写法错误，复制粘贴会导致 `SyntaxError`。影响：文档-only；README 中的 Python 代码块未在 CI 中执行，此类错误易再次引入。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游持续漂移**：本仓库 `main` 已连续 **3 日无合并**，上游 5/30 又合入 DTMF 工作流修复与示例/测试修正；若生产基于本 fork，需计划 rebase/merge 或 cherry-pick [#5900](https://github.com/livekit/agents/pull/5900)（电话场景）等关键修复。
+
+2. **DTMF 工作流回归风险**：[#5900](https://github.com/livekit/agents/pull/5900) 为 copy-paste 引入的静默逻辑错误，仅改 1 个文件、无新增测试；使用 `GetDtmfTask` 的 IVR/电话 agent 建议在预发环境验证「用户说话时取消待播 DTMF 回复」路径。
+
+3. **示例代码与 ToolError 模式**：[#5904](https://github.com/livekit/agents/pull/5904) 表明框架契约变更后示例易滞后；自定义工具 handler 应审计是否 **raise ToolError** 而非 return，避免 LLM 误判工具结果。
