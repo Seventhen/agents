@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-05-31 00:02 UTC → 2026-06-01 00:02 UTC**（与定时触发 `2026-06-01T00:02:05Z` 对齐的最近 24 小时）
+
+数据来源：`origin/main` 提交历史（`git log`）、GitHub API / `gh` 合并 PR 查询（仓库：`Seventhen/agents`）。
+
+---
+
+## 要点摘要
+
+- **main 分支本周期无新提交**：`git log origin/main --since=2026-05-31T00:02:05Z --until=2026-06-01T00:02:05Z` 结果为 **0** 条；`HEAD` 仍为 `f9b68de7`（2026-05-27）。
+- **无已合并 PR**：`gh pr list --state merged --search "merged:>=2026-05-31"` 返回空列表；GitHub Commits API（`since=2026-05-31`）同样无记录。
+- **无开放 PR**：当前仓库 `gh pr list --state open` 为空，本周期无进行中的合并评审流。
+- **无依赖/安全类变更**：24 小时内未见 `uv.lock`、Renovate/Dependabot 或版本发布 bot 提交。
+- **距上次合入已约 4 天**：最近一次 `main` 活动为 **2026-05-27**（见下方「上一批合入」供 rollout 对照，**不属于**本 24 小时窗口内变更）。
+
+### 上一批合入（2026-05-27，供对照，非本日新增）
+
+| PR | 摘要 |
+|----|------|
+| [#5857](https://github.com/Seventhen/agents/pull/5857) | `fix(voice)`: `clear_user_turn` 时重置 user turn tracker |
+| [#5858](https://github.com/Seventhen/agents/pull/5858) | `fix(voice)`: agent handoff 期间阻塞 `on_user_turn_exceeded` |
+| [#5859](https://github.com/Seventhen/agents/pull/5859) | `feat(openai)`: 流式 `input_audio_transcription` delta 事件 |
+
+---
+
+## Watchlist
+
+1. **合入空窗**：若团队预期每日有 `main` 流量，需确认是否分支策略变更、评审阻塞或发布冻结；本日报周期内无可引用的生产面变更。
+2. **5/27 语音会话修复的 rollout**：[#5857](https://github.com/Seventhen/agents/pull/5857) / [#5858](https://github.com/Seventhen/agents/pull/5858) 触及 user turn 与 handoff 路径；若生产尚未拾取 5/27 之后构建，建议在启用 `UserTurnLimitOptions` / handoff 的场景做回归。
+3. **OpenAI Realtime 转写流式** ([#5859](https://github.com/Seventhen/agents/pull/5859))：消费 `input_audio_transcription` delta 的客户端需确认是否已适配新事件形态，避免仅依赖最终 transcript 的逻辑漏更新。
+
+---
+
+*生成时间：2026-06-01（自动化 cron）*
