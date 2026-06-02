@@ -1,0 +1,38 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-06-01 00:02 UTC → 2026-06-02 00:02 UTC**（与定时触发 `2026-06-02T00:02:46Z` 对齐的最近 24 小时）
+
+数据来源：`origin/main` 提交历史（`git log`）、GitHub API / `gh` 合并 PR 查询（仓库：[Seventhen/agents](https://github.com/Seventhen/agents)）；上游对照：[livekit/agents](https://github.com/livekit/agents) `main`。
+
+---
+
+## 要点摘要
+
+- **main 分支本周期无新提交**：`git log origin/main --since=2026-06-01T00:02:46Z --until=2026-06-02T00:02:46Z` 结果为 **0** 条；`HEAD` 仍为 `f9b68de7`（2026-05-27，`fix(voice): reset user turn tracker on clear_user_turn` [#5857](https://github.com/Seventhen/agents/pull/5857)）。
+- **无已合并 PR**：`gh pr list --repo Seventhen/agents --state merged --search "merged:>=2026-06-01"` 返回空列表；本仓库 Commits API（`since=2026-06-01T00:02:46Z`）无 `main` 记录。
+- **无开放 PR**：`gh pr list --repo Seventhen/agents --state open` 为空，本周期无进行中的合并评审。
+- **无依赖/安全类变更**：24 小时内未见 `uv.lock`、Dependabot/Renovate 或版本发布 bot 提交触及本 fork 的 `main`。
+- **合入空窗已约 6 天**：自 2026-05-27 以来 `Seventhen/agents` `main` 未前进；若生产构建来自本 fork，当前 PyPI 面仍对应 5/27 及更早合入内容。
+- **上游同期有 7 次合入（未同步至本 fork）**：[livekit/agents](https://github.com/livekit/agents) 在相同 24 小时窗口内合入包括 **1.5.16 发布** ([#5922](https://github.com/livekit/agents/pull/5922))、`AgentSession.claim_user_turn` ([#5806](https://github.com/livekit/agents/pull/5806) / 随后 [#5911](https://github.com/livekit/agents/pull/5911) 将其标为 private)、IPC 进程获取重试 ([#5874](https://github.com/livekit/agents/pull/5874))、推理模型字面量更新 ([#5917](https://github.com/livekit/agents/pull/5917))、worker 注册携带 deployment environment ([#5920](https://github.com/livekit/agents/pull/5920)) 等——**不属于本仓库 `main` 的新增变更**，但影响 fork 与上游差距评估。
+
+### 上一批合入（2026-05-27，供 rollout 对照，非本日新增）
+
+| PR | 摘要 |
+|----|------|
+| [#5857](https://github.com/Seventhen/agents/pull/5857) | `clear_user_turn` 时重置 user turn tracker |
+| [#5858](https://github.com/Seventhen/agents/pull/5858) | agent handoff 期间阻塞 `on_user_turn_exceeded` |
+| [#5859](https://github.com/Seventhen/agents/pull/5859) | OpenAI Realtime 流式 `input_audio_transcription` delta 事件 |
+
+---
+
+## Watchlist
+
+1. **Fork 与上游差距扩大**：上游已发布 `livekit-agents@1.5.16`（[#5922](https://github.com/livekit/agents/pull/5922)）并合入 voice/IPC/inference/worker 变更；本 fork `main` 仍停在 5/27。拉取或 rebase 前请对照 release notes 与 [#5917](https://github.com/livekit/agents/pull/5917) 模型字面量、[#5920](https://github.com/livekit/agents/pull/5920) worker 注册字段是否影响现有部署。
+2. **`claim_user_turn` API 面** ([#5806](https://github.com/livekit/agents/pull/5806) + [#5911](https://github.com/livekit/agents/pull/5911))：同步上游后，依赖公开 `claim_user_turn` 的集成需确认是否已迁移到受支持路径；本周期本 fork 无代码变更，但为近期上游高风险区域。
+3. **5/27 语音会话修复的 rollout** ([#5857](https://github.com/Seventhen/agents/pull/5857) / [#5858](https://github.com/Seventhen/agents/pull/5858))：若生产尚未拾取 5/27 之后构建，建议在 `UserTurnLimitOptions` / handoff 场景做回归；[#5859](https://github.com/Seventhen/agents/pull/5859) 的 Realtime 转写 delta 消费方亦需确认事件处理是否完整。
+
+---
+
+*生成时间：2026-06-02（自动化 cron）*
