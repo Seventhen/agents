@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-02 00:02 UTC — 2026-06-03 00:02 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **0 次合并**；`HEAD` 仍为 `f9b68de7`（2026-05-27，`fix(voice): reset user turn tracker on clear_user_turn (#5857)`）。`git log origin/main --since="2026-06-02T00:02:51Z"` 无输出。
+
+**上游参考（[livekit/agents](https://github.com/livekit/agents) `main`）**：同期 **11 次合并**（本 fork 约落后 **47** 个提交，见 `git rev-list --count origin/main..upstream-main`）。以下要点来自上游，**尚未进入本仓库 `main`**。
+
+---
+
+## 要点变更
+
+- **录音与会话关闭可靠性**（[#5926](https://github.com/livekit/agents/pull/5926)、[#5927](https://github.com/livekit/agents/pull/5927)）：修复 `RecorderIO.aclose()` 在编码线程异常时可能永久挂起，以及帧切分损坏；并在 `session.aclose()` 被 job 关闭超时取消时，于 session 结束路径补关仍在录制的 `RecorderIO`，避免 `make_session_report()` 失败阻断 shutdown 回调。影响：SIP 中途挂断、pause/resume 静音检测等场景下会话收尾与录音完整性。
+
+- **Inference 请求头：Agent 实例标识 + console 修复**（[#5937](https://github.com/livekit/agents/pull/5937)、[#5943](https://github.com/livekit/agents/pull/5943)）：在 job 上下文中为推理请求新增 `X-LiveKit-Agent-ID`（participant SID），便于网关按 agent 实例归因；并修复 console 模式下 mock participant SID 写入请求头导致 STT 启动崩溃的问题。
+
+- **Worker 协议版本与 `/worker` 端点**（[#5923](https://github.com/livekit/agents/pull/5923)）：引入 `WORKER_PROTOCOL_VERSION`，`/worker` 返回 `WorkerInfo`。影响：调度侧与 worker 的版本协商、可观测性增强；部署需确认 LiveKit Server / 控制面是否已支持新协议字段。
+
+- **AMD（Answering Machine Detection）健壮性**（[#5918](https://github.com/livekit/agents/pull/5918)）：publisher 丢失时仍开始监听、转发 realtime 转写、加固 attribute 等待（与 agents-js 对齐）。影响：非理想信令路径下 AMD 漏检/卡死风险降低。
+
+- **OpenAI Realtime：`reasoning` 参数**（[#5944](https://github.com/livekit/agents/pull/5944)）：为 `gpt-realtime-2` 等模型暴露 reasoning 配置。影响：使用 OpenAI Realtime 的应用可按需开启推理能力。
+
+- **工具排序行为回滚**（[#5941](https://github.com/livekit/agents/pull/5941)）：撤销按字母序排列 tool 的变更。影响：依赖特定 tool 调用顺序的 prompt/集成需关注行为恢复。
+
+- **插件与示例**：[Speechmatics 移除硬编码 confidence](https://github.com/livekit/agents/pull/5942)（#5942）；[Avatar 示例动画触发与 persona 精简](https://github.com/livekit/agents/pull/5899)（#5899）；[examples deploy 修复](https://github.com/livekit/agents/pull/5939)（#5939）。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游脱节**：本仓库 `main` 已约一周未同步；上游 6/2 含 Recorder、inference 头、worker 协议等多项生产相关修复。若部署基于本 fork，需计划 merge/rebase `livekit/agents` 并做 SIP 挂断 + console STT + inference 网关回归。
+
+2. **RecorderIO / job 关闭路径**：#5926/#5927 针对真实 SIP 场景；升级后建议在「通话中挂断 + 录音开启 + session 超时关闭」组合下验证 `session_report` 与 shutdown 回调是否完整执行。
+
+3. **`X-LiveKit-Agent-ID` 与 `WORKER_PROTOCOL_VERSION`**：推理网关与调度组件需同步识别新头/协议；console 模式已单独修复（#5943），但生产 job 路径需确认网关对 agent ID 的消费策略。
