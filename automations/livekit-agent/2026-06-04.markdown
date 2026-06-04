@@ -1,0 +1,33 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-03 00:01 UTC — 2026-06-04 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857) 等），相对上游 [livekit/agents](https://github.com/livekit/agents) **`main` 落后 52 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **5 个已合并 PR**；以下要点均来自上游 PR/发布记录。
+
+---
+
+## 要点变更
+
+- **PyPI 发布 livekit-agents@1.5.17**（[#5949](https://github.com/livekit/agents/pull/5949)，2026-06-03 01:35 UTC）：合并发布 PR，全量包版本升至 **1.5.17**（[Release](https://github.com/livekit/agents/releases/tag/livekit-agents%401.5.17)）。影响：生产需显式 pin；changelog 涵盖自 1.5.15 以来约 20+ 项合并（含 inference、worker、AMD、recorder 等），升级面较宽。
+
+- **Inference 请求头回归修复**（[#5947](https://github.com/livekit/agents/pull/5947)）：`get_inference_headers()` 在 `ctx.connect()` 完成前访问 `ctx.agent.sid` 会抛出 bare `Exception`，导致 STT/TTS/LLM WebSocket 泵崩溃。PR 在房间未连接时跳过 agent sid。影响：若在 `connect()` 之前启动 inference 流，1.5.16/早期 1.5.17 可能已踩坑；升级后应验证启动顺序。
+
+- **测试选择与 CI 分类统一**（[#5945](https://github.com/livekit/agents/pull/5945)）：引入 `pytest --unit`、`--realtime`、`--plugin <name>` 等标志，更新 `pyproject.toml`、`tests/conftest.py` 及多个 workflow。影响：本地/CI 需改用新标志运行子集；旧“全量 pytest”路径可能不再与 workflow 一致。
+
+- **Hamming 监控插件字段扩展**（[#5263](https://github.com/livekit/agents/pull/5263)）：`PayloadBuildConfig` 新增 `customer_metadata`、`external_links`、`session_mode`，插件版本升至 **1.5.2**。影响：使用 Hamming 观测的应用可携带更丰富会话元数据；需确认下游是否已支持新 envelope 字段。
+
+- **Job 后台任务异常可见性**（[#5961](https://github.com/livekit/agents/pull/5961)）：`JobContext` 新增 `_track_pending_task()`，对 `delete_room`、`add_sip_participant` 等 fire-and-forget 任务记录未捕获异常并 `logger.error`。影响：此前被静默吞掉的异步错误现会出现在日志；可能暴露既有隐藏故障，属可观测性改进。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游漂移加剧**：本仓库 `main` 已 **8 日无合并**，上游单日发布 **1.5.17** 并含 inference 崩溃修复；若生产基于本 fork，需计划 rebase/merge 或 cherry-pick [#5947](https://github.com/livekit/agents/pull/5947) 等关键修复。
+
+2. **Inference 头字段变更链**：[#5937](https://github.com/livekit/agents/pull/5937)（agent ID header）→ [#5943](https://github.com/livekit/agents/pull/5943)（mock sid 泄漏）→ [#5947](https://github.com/livekit/agents/pull/5947)（未连接房间崩溃）；升级 1.5.17 后建议在预发验证 `connect()` 与 inference 启动时序及请求头内容。
+
+3. **测试标志迁移**：[#5945](https://github.com/livekit/agents/pull/5945) 改变 CI 与 `AGENTS.md` 中的测试约定；合并上游后需更新内部 pipeline（`make`/`pytest` 调用），避免 workflow 与本地命令不一致导致“绿 CI、红本地”或反之。
