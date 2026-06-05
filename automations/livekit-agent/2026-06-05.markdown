@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-04 00:01 UTC — 2026-06-05 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857)–[#5859](https://github.com/livekit/agents/pull/5859)），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后 64 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **13 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **异步工具一等功能（`ctx.update()`）**（[#5841](https://github.com/livekit/agents/pull/5841)）：`@function_tool` 可通过 `ctx.update()` 流式上报进度并在后台运行；`AsyncRunContext` 现为 `RunContext` 别名；重复调用策略改为 `@function_tool(on_duplicate=..., allow_cancellation=...)` 显式配置（20 文件，+1941/−598）。影响：长耗时工具可边执行边播报进度；需检查现有工具是否依赖旧 type-hint 分发语义。
+
+- **长工具等待体验：`ctx.with_filler()` + `FlushSentinel` 分段输出**（[#5885](https://github.com/livekit/agents/pull/5885)、[#5956](https://github.com/livekit/agents/pull/5956)）：新增 acoustic filler 上下文管理器，在工具执行间隙自动填充语音；`FlushSentinel` 现同时 flush 音频与文本输出，回复按边界拆成独立合成/播放/转录段再合并。影响：自定义 `llm_node` 使用 `FlushSentinel` 的 agent 转录与播放节奏会变化，升级后需回归多段回复场景。
+
+- **Examples 部署链路重构与 Git-LFS 修复**（[#5963](https://github.com/livekit/agents/pull/5963)–[#5973](https://github.com/livekit/agents/pull/5973)）：CI 改为从 dispatch 分支部署（不再硬编码 `main`）、移除 manifest 发布 job、示例镜像改为安装 **git ref 而非 PyPI**、Dockerfile 启用 git-lfs；[#5973](https://github.com/livekit/agents/pull/5973) 修复 drive-thru 等示例因 LFS 资产未拉取导致的 `av.error.InvalidDataError`。影响：托管示例与本地 PyPI pin 行为可能不一致；含 LFS 资源的示例需确认镜像构建流程。
+
+- **IPC 高内存告警降噪**（[#5962](https://github.com/livekit/agents/pull/5962)）：对 job/inference 进程的高内存 warning 做 **120s 冷却**（增长 ≥50MB 时提前重发），日志补充 `uptime`、`has_running_job`、`baseline/growth_memory_mb`；**不改变** `memory_limit_mb` 杀进程逻辑。影响：运维告警频率下降，但真实泄漏仍会在增长阈值时再次触发。
+
+- **连接选项：`single_peer_connection` 暴露**（[#5966](https://github.com/livekit/agents/pull/5966)）：`JobContext.connect()` 现可转发 `single_peer_connection`（依赖 `livekit-rtc` ≥ v1.1.0，[python-sdks#576](https://github.com/livekit/python-sdks/pull/576)）。影响：此前需绕过 `ctx.connect()` 才能启用单 PC 模式的部署，现可直接传参；需同步升级 rtc SDK。
+
+- **TTS expressiveness 预设**（[#5965](https://github.com/livekit/agents/pull/5965)）：inference TTS、token stream 与 frontdesk 示例新增 expressiveness mode 预设。影响：frontdesk 等示例 TTS 表现可能变化；使用 inference TTS 的 agent 可评估新预设。
+
+- **文档与测试指引**（[#5958](https://github.com/livekit/agents/pull/5958)、[#5967](https://github.com/livekit/agents/pull/5967)）：测试命令改为 pytest category flags；examples README 补充 `filler_agent.py` 索引。影响：CI/本地测试脚本需对齐新 flag 用法。
+
+---
+
+## Watchlist
+
+1. **Fork 漂移加剧**：本仓库 `main` 已连续多日无合并，上游 24h 内又合入 async tools、filler、FlushSentinel 行为变更等 **API/运行时语义变化**；若生产基于本 fork，需计划 rebase/merge 或 cherry-pick，避免长期停留在 5/27 快照（当前落后 **64 commits**）。
+
+2. **Async tools + filler 组合升级风险**：[#5841](https://github.com/livekit/agents/pull/5841) 与 [#5885](https://github.com/livekit/agents/pull/5885) 改变工具调度与语音填充路径；自定义 `@function_tool`、`on_duplicate` 策略及长工具 UX 应在预发环境端到端验证，尤其 handoff/取消场景。
+
+3. **Examples 部署 vs PyPI 版本分裂**：[#5969](https://github.com/livekit/agents/pull/5969) 使托管示例跟踪 git ref 而非 PyPI；生产 agent 若仍 pin PyPI 版本，行为可能与官方 demo 不一致，且 LFS 相关修复（[#5970](https://github.com/livekit/agents/pull/5970)、[#5973](https://github.com/livekit/agents/pull/5973)）仅覆盖示例镜像路径。
