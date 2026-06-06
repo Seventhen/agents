@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-05 00:00 UTC — 2026-06-06 00:00 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857)–[#5859](https://github.com/livekit/agents/pull/5859) 等），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后 68 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **4 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **稳定版 1.5.18 发布**（[#5981](https://github.com/livekit/agents/pull/5981)）：合并发布 PR，将全部包版本升至 **1.5.18** 并推送 PyPI（约 30 个 `version.py` / `pyproject.toml` 文件变更）。影响：生产环境若 pin 版本，需评估是否跟进；本次发布捆绑了同期多项 bug 修复（含下方 #5979、#5952、#5975）。
+
+- **快速重连场景 KeyError 修复**（[#5979](https://github.com/livekit/agents/pull/5979)）：`JobContext._participant_available()` 在 participant-entrypoint 任务完成回调中，`pop((identity, coro))` 在相同 identity 快速二次连接时会因 dict 条目被覆盖而抛出未处理 `KeyError`（常见于移动网络抖动重连、Cloud 以 `DUPLICATE_IDENTITY` 驱逐重复连接）。修复使清理逻辑幂等。影响：高抖动网络下 asyncio 异常日志应消失；仅改 `job.py` 3 行，风险面集中在 participant 生命周期。
+
+- **OpenAI Realtime：跳过空消息**（[#5952](https://github.com/livekit/agents/pull/5952)，修复 [#5951](https://github.com/livekit/agents/issues/5951)）：在生成 Realtime `update_chat_ctx` 事件前过滤空 chat 消息，并新增 `tests/test_openai_realtime_chat_ctx.py` 回归测试。影响：使用 Realtime 且 chat context 含空条目的应用此前可能向 API 发送无效更新；升级后应验证 context 同步行为。
+
+- **OpenAI Responses API：`phase` 字段往返**（[#5975](https://github.com/livekit/agents/pull/5975)）：捕获并回传 assistant 消息的 `phase`（`commentary` / `final_answer`），避免多轮请求中丢失该元数据导致 **gpt-5.3-codex** 等模型性能下降；涉及 `llm/_provider_format/openai.py` 与 `responses/llm.py`，并补充 `test_responses_assistant_phase_round_trip`。影响：使用 Responses API 多轮对话的 Codex 类应用应受益；其他模型路径新增 `phase` 透传，建议在预发做一轮多轮工具调用回归。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游漂移加剧**：本仓库 `main` 已 **10 日无合并**，上游同日发布 **1.5.18** 并含重连修复与 OpenAI 补丁；若生产基于本 fork，需计划 rebase/merge 或 cherry-pick，避免长期停留在 5/27 快照（落后 68 提交）。
+
+2. **移动网络重连 + DUPLICATE_IDENTITY**：[ #5979](https://github.com/livekit/agents/pull/5979) 修复的是异常处理器中的 `KeyError`，但快速重连本身仍会覆盖 `_participant_tasks` 条目；建议在真实移动客户端场景验证 participant entrypoint 是否按预期只执行一次。
+
+3. **OpenAI 双路径同日变更**：Realtime 空消息过滤（#5952）与 Responses `phase` 往返（#5975）均触及 chat context 序列化；若同时使用 Realtime 与 Responses，升级 1.5.18 后建议覆盖多轮对话与工具调用端到端测试。
