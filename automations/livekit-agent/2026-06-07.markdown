@@ -1,0 +1,35 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-06 00:00 UTC — 2026-06-07 00:00 UTC**（与 cron 触发 `2026-06-07T00:00:12Z` 对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，`fix(voice): reset user turn tracker on clear_user_turn` [#5857](https://github.com/livekit/agents/pull/5857)）。`gh pr list --state merged --search "merged:>=2026-06-06"` 返回空列表。
+
+**上游追踪（[livekit/agents](https://github.com/livekit/agents) `main`）**：同期 **1 个已合并 PR**；本 fork 相对上游 **落后 69 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+---
+
+## 要点变更
+
+- **Google 插件依赖兼容性修复**（[#5988](https://github.com/livekit/agents/pull/5988)，合并于 2026-06-06 16:43 UTC）：将 `livekit-plugins-google` 的 `google-genai` 最低版本提升至 **`>=1.67`**，并同步更新 `uv.lock`。修复 [#5987](https://github.com/livekit/agents/issues/5987)：`livekit-plugins-google@1.5.3` 在 `google-genai==1.55.0` 下使用 `history_config` 会导致 Gemini Realtime（如 `gemini-2.5-flash-native-audio-preview-12-2025`）Pydantic 校验失败。影响：使用 Google Realtime 模型的 agent 升级后需确保 `google-genai >= 1.67`。
+
+- **本 fork 合入空窗延续**：自 2026-05-27 以来 `Seventhen/agents` `main` 未前进（已连续 **11 天**）；本周期无开放 PR、无依赖 bot 提交、无安全相关 lockfile 变更触及本 fork `main`。
+
+- **上游活动显著降温**：相较 6/5 日报记录的 13 个上游 PR，本 24 小时窗口仅 1 次合入；上游最新 `HEAD` 为 `7ecc6c0`（[#5988](https://github.com/livekit/agents/pull/5988)）。未发布新版本 tag（最近上游 release 仍为 `livekit-agents@1.5.18`，[#5981](https://github.com/livekit/agents/pull/5981)）。
+
+- **变更面极小、风险集中**：[#5988](https://github.com/livekit/agents/pull/5988) 仅修改 2 个文件（`livekit-plugins-google/pyproject.toml`、`uv.lock`），+7/−7 行；PR 描述称 LLM/thought-signature 测试 48 项通过，Google STT 子集因本地无 ADC 未跑通。
+
+---
+
+## Watchlist
+
+1. **Fork 漂移继续扩大**：本 fork 落后上游 **69 commits**（6/5 为 64）；[#5988](https://github.com/livekit/agents/pull/5988) 虽未触及本 fork `main`，但若生产基于本 fork 且使用 Google Realtime，同步上游前需计划 `google-genai` 版本 pin 策略。
+
+2. **Google Realtime rollout 验证**：[#5987](https://github.com/livekit/agents/issues/5987) 报告从 `livekit-plugins-google==1.5.2` 升至 `1.5.3` 即可能 breakage；合并 [#5988](https://github.com/livekit/agents/pull/5988) 后，CI/预发环境应确认 `google-genai` 解析结果 ≥ 1.67，并回归 console 模式 Realtime 会话。
+
+3. **低流量日不等于低风险**：本周期上游合入少，但 fork 仍停留在 5/27 快照，累积未同步变更（async tools、filler、examples 部署重构、1.5.16–1.5.18 发布等）仍在 gap 中；下次 bulk sync 前建议对照 6/5 日报中的高风险项做回归清单。
+
+---
+
+*生成时间：2026-06-07（自动化 cron）*
