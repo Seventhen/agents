@@ -1,0 +1,41 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-06-07 00:01 UTC → 2026-06-08 00:01 UTC**（与 cron 触发 `2026-06-08T00:01:35Z` 对齐）
+
+数据来源：`origin/main` 提交历史（`git log`）、GitHub API / `gh` 合并 PR 查询；上游对照：[livekit/agents](https://github.com/livekit/agents) `main`。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，`fix(voice): reset user turn tracker on clear_user_turn` [#5857](https://github.com/Seventhen/agents/pull/5857)）。`gh pr list --state merged --search "merged:>=2026-06-07"` 返回空列表。
+
+**上游追踪（[livekit/agents](https://github.com/livekit/agents) `main`）**：同期 **1 个已合并 PR**；本 fork 相对上游 **落后 70 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+---
+
+## 要点摘要
+
+- **酒店前台示例 + 工作流框架增强**（[#5983](https://github.com/livekit/agents/pull/5983)，合并于 2026-06-07 02:14 UTC）：新增 `examples/hotel_receptionist/`（21 个文件，+3402/−137 行），演示房间预订、餐厅预约、取消、发票查询、争议处理等语音 agent 工作流，含 SQLite 后端与 `ui_view` 流式 UI。同时触及 `livekit-agents/livekit/agents/beta/workflows/` 下 6 个字段采集任务（name、email、phone、address、dob、credit_card）。
+
+- **`require_explicit_ask` 防静默填表**：各 `Get*Task` 新增 `require_explicit_ask: bool = False` 参数；为 `True` 时对应 `update_*` 工具附加 `IGNORE_ON_ENTER`，强制模型先向用户提问再记录，避免从 `chat_ctx` 静默填充。`GetCreditCardTask` 对持卡人姓名任务默认启用，并调整子任务顺序（卡号优先、姓名最后）。
+
+- **信用卡工作流 API 调整**：`record_card_number` 重命名为 `update_card_number`；`GetCardNumberTask` / `GetSecurityCodeTask` / `GetExpirationDateTask` 新增 `chat_ctx` 与 `extra_instructions` 参数并向下传递。`GetNameTask` 增加字母校验，拒绝纯数字值误入姓名字段。
+
+- **远程会话 I/O 控制扩展**（`remote_session.py`，[#5983](https://github.com/livekit/agents/pull/5983) 附带）：`SessionHost` 新增 `update_io` 请求处理，支持远程控制端对部分字段的 mute/unmute（音频/视频/转写，presence-tracked 布尔，避免覆盖未设字段）；同时转发 `debug_message` 事件至传输层。
+
+- **本 fork 合入空窗延续**：自 2026-05-27 以来 `Seventhen/agents` `main` 未前进（已连续 **12 天**）；本周期无开放 PR、无依赖 bot 提交、无安全相关 lockfile 变更触及本 fork `main`。
+
+- **上游无新版本发布**：最近上游 release 仍为 `livekit-agents@1.5.17`（2026-06-03）；本 24 小时窗口内未见 tag 或 Dependabot 类提交。
+
+---
+
+## Watchlist
+
+1. **Fork 漂移继续扩大**：落后上游 **70 commits**（6/7 为 69）；[#5983](https://github.com/livekit/agents/pull/5983) 引入 beta workflows API 变更（`require_explicit_ask`、`update_card_number` 重命名），同步上游前需检查现有基于 `record_card_number` 或默认字段采集行为的集成。
+
+2. **`remote_session` `update_io` rollout**：远程控制客户端若发送部分 I/O 更新，需确认 proto 字段 presence 语义与本地 `set_audio_enabled` / `set_transcription_enabled` 行为一致；`debug_message` 事件新增转发，下游消费者需验证是否处理未知事件类型。
+
+3. **示例驱动的大块合入测试覆盖**：[#5983](https://github.com/livekit/agents/pull/5983) 以示例为主（3400+ 行），框架改动集中在 workflows 与 `remote_session`；bulk sync 至本 fork 时建议在 voice 字段采集与远程会话场景做回归，尤其信用卡子任务顺序调整与 `require_explicit_ask=True` 的交互路径。
+
+---
+
+*生成时间：2026-06-08（自动化 cron）*
