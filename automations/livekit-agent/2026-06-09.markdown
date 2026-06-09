@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-08 00:01 UTC — 2026-06-09 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27 的 [#5857](https://github.com/livekit/agents/pull/5857)（`f9b68de7`），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后 74 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **4 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **发布 1.5.19.rc1**（[#5986](https://github.com/livekit/agents/pull/5986)，2026-06-08 15:48 UTC）：全量包版本 bump 至 **1.5.19.rc1** 并发布 PyPI（140 个文件、206/+206− 变更）。影响：生产环境需显式 pin 版本；RC 与当前 1.5.x 稳定版行为可能不同，升级前核对 changelog 与回滚路径。
+
+- **IPC 子进程关闭竞态修复**（[#6003](https://github.com/livekit/agents/pull/6003)，修复 [#5929](https://github.com/livekit/agents/issues/5929)）：`SupervisedProc.aclose()` 在子进程被外部 SIGTERM 杀死时，`_read_ipc_task` 可能被 `_supervise_task` 取消，导致 `_shutdown_ack_fut` / `_shutting_down_fut` 永不 resolve，`aclose()` 阻塞至完整 `close_timeout`（报告为 10–15s/进程）。修复将 close-path resolution 移入 reader 的 done callback，覆盖正常 EOF、取消与异常三条路径。影响：worker/job 关停延迟应显著下降；变更位于 `supervised_proc.py`，涉及核心 IPC 生命周期。
+
+- **Google LLM 自定义 HTTP 选项下超时丢失**（[#5976](https://github.com/livekit/agents/pull/5976)，修复 [#5972](https://github.com/livekit/agents/issues/5972)）：调用方传入自定义 `http_options` 时，`conn_options.timeout` 不再被覆盖；并在合并 LiveKit headers 前复制 request-local 选项，避免污染调用方对象。影响：使用自定义 headers/HTTP 配置的 Gemini 集成应恢复预期超时与 fallback 行为；需回归 `livekit-plugins-google` LLM 路径。
+
+- **OpenAI Realtime 兼容端点 status_details 类型**（[#5994](https://github.com/livekit/agents/pull/5994)，修复 [#5993](https://github.com/livekit/agents/issues/5993)）：部分 OpenAI 兼容 Realtime 端点将 `status_details` 以 **纯字符串**（如 `"incomplete"`）返回，此前仅处理 typed object 会导致解析失败。影响：自建/第三方 Realtime 代理在 incomplete 响应场景下应不再异常；官方 OpenAI typed 路径保持不变。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游漂移加剧**：本仓库 `main` 已 **13 天无合并**，上游同期发布 **1.5.19.rc1** 并含 IPC 关停修复；若生产基于本 fork，需计划 rebase/merge 或 cherry-pick [#6003](https://github.com/livekit/agents/pull/6003) 等关键修复，避免长期停留在 5/27 快照。
+
+2. **IPC 关停路径回归风险**：[#6003](https://github.com/livekit/agents/pull/6003) 改变 `SupervisedProc` 关闭语义（reader done callback 统一 resolve futures）；建议在预发环境验证：正常 graceful shutdown、外部 SIGTERM、以及 `close_timeout` 触发的 force-kill 三条路径。
+
+3. **RC 版本 pin 策略**：1.5.19.rc1 为 release candidate；若已跟进上游 RC 线，需与 1.5.x patch 版本隔离依赖树，并关注后续 1.5.19 正式版发布时的差异。
