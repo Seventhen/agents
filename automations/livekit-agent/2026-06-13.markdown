@@ -1,0 +1,43 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-12 00:01 UTC — 2026-06-13 00:01 UTC**（与 cron 触发 `2026-06-13T00:01:40Z` 对齐）
+
+数据来源：`git log`、`gh` API 查询 [livekit/agents](https://github.com/livekit/agents) `main` 合并 PR。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 109 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+**上游追踪（livekit/agents `main`）**：同期 **7 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **AgentTask 关闭死锁修复**（[#6071](https://github.com/livekit/agents/pull/6071)，04:30 UTC）：修复参与者断开时，若 `on_enter` 或 function tool 正准备 `await AgentTask()`，`AgentSession.aclose()` 会挂起 60s 超时的问题。根因是 drain 持锁等待 speech task，而 `AgentTask` handoff 的 `pause()` 也在等同一把锁。修复通过在 handoff 前注册 `_drain_blocked_tasks`、关闭时跳过无效 handoff，并新增确定性回归测试。影响：使用 `AgentTask` 的多轮对话 agent 在异常断开场景下可正常释放 session。
+
+- **Transcript 分段同步器超时兜底**（[#6029](https://github.com/livekit/agents/pull/6029)，05:36 UTC）：`_SegmentSynchronizerImpl.aclose()` 若下游 output 停滞，forwarding/speaking-rate task 可能永久阻塞，导致 `_impl` 卡在 closed 状态、分段无法轮换。新增 5s 超时后 cancel 并 warn（含 `impl_id` 便于日志关联）。影响：TTS 播放链路卡顿不再拖死 transcript 分段轮换；需关注日志中是否出现 segment aclose 超时警告。
+
+- **IPC 进程启动取消泄漏修复**（[#6051](https://github.com/livekit/agents/pull/6051)，00:13 UTC）：修复 `SupervisedProc.start()` 被取消后 supervise task 与孤儿子进程泄漏（CI `test_slow_initialization` 偶发 flake 根因）。`aclose()` 现等待 shielded `_start()` 完成，对未初始化进程直接 kill 而非发无法被处理的 `ShutdownRequest`；新增 `test_aclose_after_cancelled_start`。影响：worker pool 关闭与测试 teardown 更可靠。
+
+- **Simulation 稳定性补丁**（[#6069](https://github.com/livekit/agents/pull/6069)，03:26 UTC）：修复 participant list 同步前的 context miss 缓存竞态；text simulation 下禁用 audio recording；精简 fake-job metadata dispatch fallback 逻辑。影响：连续第三日 simulation 栈变更，text/audio 模拟路径行为进一步收紧。
+
+- **IPC 内存告警阈值上调**（[#6073](https://github.com/livekit/agents/pull/6073)，11:30 UTC）：将默认内存 warning 阈值进一步提高（agents-js [#1778](https://github.com/livekit/agents-js/pull/1778) 对齐），避免 VAD、降噪等内存内模型将进程推过 500MB 时误报。影响：运维告警噪音应减少；不代表内存泄漏可忽略。
+
+- **Phonic 插件请求头标识**（[#6023](https://github.com/livekit/agents/pull/6023)，06:42 UTC）：Phonic 对话请求新增 header，标识来源为 `livekit-agents-py` 及语言。影响：仅 Phonic 集成方；便于服务端区分流量来源。
+
+- **仓库治理**（[#6072](https://github.com/livekit/agents/pull/6072)，06:15 UTC）：新增 `CODEOWNERS` 文件。影响：PR review 路由变更，无运行时行为影响。
+
+---
+
+## Watchlist
+
+1. **Voice session 关闭路径连续修复**：今日 [#6071](https://github.com/livekit/agents/pull/6071)（AgentTask 死锁）与 [#6029](https://github.com/livekit/agents/pull/6029)（transcript segment 超时）均触及 session/activity 关闭与 drain 逻辑；若生产使用 `AgentTask` handoff 或依赖 transcript 同步显示，建议在预发环境模拟参与者异常断开与 TTS 下游停滞，确认 session 能在 60s 内关闭且无 transcript 卡死。
+
+2. **Simulation 第三日变更叠加**：[#6069](https://github.com/livekit/agents/pull/6069) 在昨日 [#6036](https://github.com/livekit/agents/pull/6036)/[#6037](https://github.com/livekit/agents/pull/6037) 基础上继续调整 participant sync 与 recording 行为；完整跑通 `lk simulate` text 模式并确认 session report 与 metadata dispatch 无回归。
+
+3. **Fork 漂移扩大至 109 提交**：本仓库 `main` 已 **17 天无合并**（自 2026-05-27），上游昨日晚间已发布 **livekit-agents@1.6.0**（[#6066](https://github.com/livekit/agents/pull/6066)，略早于本窗口）；若生产基于本 fork，需尽快计划 bulk sync，优先 cherry-pick 今日 voice 关闭修复（[#6071](https://github.com/livekit/agents/pull/6071)、[#6029](https://github.com/livekit/agents/pull/6029)）与 IPC 泄漏修复（[#6051](https://github.com/livekit/agents/pull/6051)）。
+
+---
+
+*生成时间：2026-06-13（自动化 cron）*
