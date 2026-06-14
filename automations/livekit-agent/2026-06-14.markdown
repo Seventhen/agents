@@ -1,0 +1,43 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-13 00:01 UTC — 2026-06-14 00:01 UTC**（与 cron 触发 `2026-06-14T00:01:18Z` 对齐）
+
+数据来源：`git log upstream/main`、`gh` API 查询 [livekit/agents](https://github.com/livekit/agents) 合并 PR 与在途 PR。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 109 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+**上游追踪（livekit/agents `main`）**：同期 **0 个已合并 PR**；`upstream/main` 最新提交仍为 `e87d3eec`（2026-06-12，[#6073](https://github.com/livekit/agents/pull/6073)）。以下为窗口内活跃但未合入的高信号在途变更。
+
+---
+
+## 要点变更
+
+- **上游合并静默日**：`git rev-list upstream/main --since="2026-06-13T00:01:18Z" --until="2026-06-14T00:01:18Z"` 返回 **0** 条提交。昨日（[#6071](https://github.com/livekit/agents/pull/6071)、[#6029](https://github.com/livekit/agents/pull/6029)、[#6051](https://github.com/livekit/agents/pull/6051) 等 voice/IPC 修复）合入后，`main` 进入短暂稳定期，无新 release 或 breaking change 落地。
+
+- **Voice：tool 执行期间对话丢失（在途 [#6084](https://github.com/livekit/agents/pull/6084)，17:56 UTC 更新）**：修复 function tool 内联 `AgentTask` 完成后，tool reply 使用的 `chat_ctx` 快照在 tool 执行前采集、未包含 task 内收集的信息，导致 agent 重复追问已填字段（如酒店前台示例中卡号）。改动仅 8 行（`agent_activity.py`），在生成 tool reply 前刷新快照。影响：多步表单/子任务型 agent 的用户体验；与昨日 [#6071](https://github.com/livekit/agents/pull/6071) AgentTask 关闭路径修复互补，合入后建议对 `AgentTask` + function tool 路径做回归。
+
+- **Google Realtime 重连上下文重复（在途 [#6000](https://github.com/livekit/agents/pull/6000)，19:46 UTC 更新，fixes [#5985](https://github.com/livekit/agents/issues/5985)）**：Gemini Realtime session 带 resumption handle 重连时跳过初始 chat-context replay，首次连接行为不变。含 `test_plugin_google_llm.py` 回归覆盖。影响：Google realtime agent 长会话重连后不再重复发送历史上下文，可降低 token 消耗与重复响应风险。
+
+- **STT 自动 keyterm 检测（在途 [#6039](https://github.com/livekit/agents/pull/6039)，20:51 UTC 更新）**：`AgentSession` 新增 `keyterm_options`，后台 LLM 从 transcript 提取专有名词并经确认门控后通过 `STT.update_keyterms()` 偏置识别；已实现 deepgram/assemblyai/google/inference STT，状态跨 agent handoff 保留。影响：多 STT provider 拼写纠错能力统一提升；合入后需关注 detection LLM 延迟与误识别 keyterm 对 STT 的副作用。
+
+- **依赖更新 av 17.1.0（在途 [#6091](https://github.com/livekit/agents/pull/6091)，05:18 UTC 更新）**：PyAV 主版本升级。影响：音视频编解码相关测试与运行时行为；合入前需确认 CI 全绿及 wheel 兼容性。
+
+- **CI 测试基建改进（在途 [#6094](https://github.com/livekit/agents/pull/6094)，16:43 UTC 更新）**：`livekit_server` fixture 将 TCP 端口检查替换为 HTTP readiness probe。影响：仅测试层，可降低 CI flake；无生产运行时变更。
+
+- **Fork 持续漂移**：本仓库 `main` 已 **18 天无合并**（自 2026-05-27），上游已发布 **livekit-agents@1.6.0**（[#6066](https://github.com/livekit/agents/pull/6066)）及后续 7 个补丁（最近 `e87d3eec`，2026-06-12）；落后提交数维持 **109**（今日上游无新合入）。
+
+---
+
+## Watchlist
+
+1. **Voice session 修复链待续**：昨日已合入 [#6071](https://github.com/livekit/agents/pull/6071)（AgentTask 死锁）与 [#6029](https://github.com/livekit/agents/pull/6029)（transcript segment 超时），今日 [#6084](https://github.com/livekit/agents/pull/6084) 仍在 review；三条均触及 session 关闭 / tool 执行 / context 快照路径。若生产使用 `AgentTask` 内联于 function tool，建议关注 [#6084](https://github.com/livekit/agents/pull/6084) 合入节奏并做端到端验证。
+
+2. **大特性 PR 积压未合**：[#6039](https://github.com/livekit/agents/pull/6039)（自动 keyterm）、[#5635](https://github.com/livekit/agents/pull/5635)（expressiveness mode / structured output）、[#5821](https://github.com/livekit/agents/pull/5821)（Spatius avatar）均在窗口内活跃更新但未合并；一旦批量合入将带来 API 面与 STT 行为变更，需预留集成测试窗口。
+
+3. **Fork 109 提交落后且无 sync 计划信号**：上游 1.6.0 + simulation/voice/IPC 补丁栈均未进入本 fork；若生产基于 [Seventhen/agents](https://github.com/Seventhen/agents)，应尽快规划 bulk sync 或 cherry-pick 优先级（voice 关闭修复 [#6071](https://github.com/livekit/agents/pull/6071)/[#6029](https://github.com/livekit/agents/pull/6029)、IPC [#6051](https://github.com/livekit/agents/pull/6051)）。
+
+---
+
+*生成时间：2026-06-14（自动化 cron）*
