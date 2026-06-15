@@ -1,0 +1,35 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-14 00:02 UTC — 2026-06-15 00:02 UTC**（与 cron 触发 `2026-06-15T00:02:14Z` 对齐）
+
+数据来源：`git log`、`gh` API 查询 [livekit/agents](https://github.com/livekit/agents) `main` 合并 PR。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 111 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+**上游追踪（livekit/agents `main`）**：同期 **2 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **PyAV 依赖升级至 17.1.0**（[#6091](https://github.com/livekit/agents/pull/6091)，2026-06-14 20:06 UTC）：仅变更 `uv.lock`（+24/−20 行）。PyAV 17.1.0 预编译 wheel 使用 **FFmpeg 8.1.1**，移除未充分测试的 `av.option` / `av.descriptor` API，并修复多线程访问 `Stream`、容器初始化等崩溃与内存泄漏。影响：所有依赖 PyAV 做音视频编解码/重封装的路径（如 avatar、背景音频、媒体处理）在升级后需回归验证，尤其 ARMv7 新 wheel 与自编译 FFmpeg 环境。
+
+- **Clova STT 语言参数副作用修复**（[#6097](https://github.com/livekit/agents/pull/6097)，2026-06-14 20:12 UTC，fixes [#6096](https://github.com/livekit/agents/issues/6096)）：`_recognize_impl` 此前在单次调用传入 `language` 时会写回 `self._language`，导致后续未指定语言的调用意外切换语言。修复改为使用局部 `lang` 变量，仅 `__init__` 与 `update_options` 可修改实例语言；变更限于 `livekit-plugins-clova/stt.py`（+8/−4 行）。影响：使用 Clova STT 且在同一实例上动态切换识别语言的 agent 行为将恢复预期；此前已受污染的长期运行实例需重启方可清除错误语言状态。
+
+- **上游活动显著放缓**：对比 6 月 10–11 日每日 6–7 个 PR，本窗口仅 2 个合入（1 个依赖 chore + 1 个插件 bugfix），无 voice core、simulation、inference 或 CI 基础设施变更。影响：今日 digest 信号密度较低，属正常波动而非系统停滞。
+
+---
+
+## Watchlist
+
+1. **PyAV 17.1.0 rollout 风险**：[#6091](https://github.com/livekit/agents/pull/6091) 将底层 FFmpeg 升至 8.1.1 并删除部分 API；若生产环境从源码编译 PyAV 或依赖已移除的 `av.descriptor` 访问器，升级后可能在 import 或编解码阶段失败。建议在 CI 与预发环境跑通涉及 `av` 的单元测试及 avatar/音频管线端到端用例。
+
+2. **Clova 修复无配套测试**：[#6097](https://github.com/livekit/agents/pull/6097) 仅修改 1 个文件、无新增测试；语言副作用属于隐蔽状态污染类 bug，后续若再改动 `_recognize_impl` 可能回归。使用 Clova 的生产 agent 建议手动验证「默认语言 → 单次 override → 恢复默认」序列。
+
+3. **Fork 漂移持续扩大**：本仓库 `main` 已 **19 天无合并**，落后提交数从 6 月 11 日的 86 增至 **111**（+25）。上游自上次 digest 以来还合入了 IPC 内存阈值（[#6073](https://github.com/livekit/agents/pull/6073)）、Phonic headers（[#6023](https://github.com/livekit/agents/pull/6023)）等未在本窗口内的变更；若生产基于本 fork，需计划 bulk sync。
+
+---
+
+*生成时间：2026-06-15（自动化 cron）*
