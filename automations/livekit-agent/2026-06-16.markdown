@@ -1,0 +1,39 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-15 00:00 UTC — 2026-06-16 00:00 UTC**（与 cron 触发 `2026-06-16T00:00:05Z` 对齐）
+
+数据来源：`git log upstream/main`、`gh` API 查询 [livekit/agents](https://github.com/livekit/agents) 已合并 PR。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 115 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+**上游追踪（livekit/agents `main`）**：同期 **4 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **Avatar 热切换修复：保留音频包装链**（[#5863](https://github.com/livekit/agents/pull/5863)，2026-06-15 09:53 UTC，closes [#4198](https://github.com/livekit/agents/issues/4198)）：此前 avatar 插件在 `session.output.audio = DataStreamAudioOutput(...)` 时会直接覆盖底层 sink，导致会话中途切换 avatar 时 `TranscriptSynchronizer` / `RecorderAudioOutput` 等包装层被静默剥离，转写同步与录音失效。本次引入 `_AudioSinkProxy` 与 `AgentOutput.swap_audio_endpoint(sink)`，在包装链底部插入可热替换的代理节点；**13 个 avatar 插件**（anam、avatario、avatartalk、bey、bithuman、did、keyframe、lemonslice、liveavatar、runway、simli、tavus、trugen）全部迁移至新 API；`examples/avatar_agents/audio_wave` 新增 `swap_avatar` RPC 演示热切换；新增 `tests/test_audio_sink_proxy.py`（+350 行）。影响：所有支持 avatar 热切换的生产 agent 应升级并改用 `swap_audio_endpoint`，否则切换后转写/录音可能仍异常。
+
+- **livekit Python SDK 升级至 1.1.9**（[#6102](https://github.com/livekit/agents/pull/6102)，2026-06-15 16:09 UTC，Renovate）：`livekit-agents/pyproject.toml` 与 `uv.lock` 将 `livekit` 从 `==1.1.8` 升至 `==1.1.9`（+9/−9 行）。影响：底层 RTC 行为变更可能波及房间连接、音视频轨道与 avatar worker 生命周期；与 [#5863](https://github.com/livekit/agents/pull/5863) 同日合入，avatar 热切换场景需联合回归。
+
+- **移除 Cartesia STT 过时类型别名**（[#6117](https://github.com/livekit/agents/pull/6117)，2026-06-15 22:08 UTC）：从 `inference/stt.py` 的 `CartesiaModels` 类型提示中删除 `cartesia/ink-2-latest`（−1 行）；`cartesia/ink-whisper` 与 `cartesia/ink-2` 保留。运行时别名仍可用，仅 SDK 类型层面不再暴露。同步变更见 [cloud-config#13726](https://github.com/livekit/cloud-config/pull/13726) 与 [agents-js#1792](https://github.com/livekit/agents-js/pull/1792)。影响：使用 `cartesia/ink-2-latest` 的代码在 mypy/IDE 下将收到类型错误，需改用 `cartesia/ink-2` 或具体版本号。
+
+- **清理 AgentConfigUpdate 无效参数**（[#6090](https://github.com/livekit/agents/pull/6090)，2026-06-15 01:09 UTC）：`agent_activity.py` 三处调用移除 `agent_id=self._agent.id`（−3 行）。`AgentConfigUpdate` 无 `agent_id` 字段，Pydantic 默认 `extra="ignore"` 导致该参数从未进入 proto 序列化或 wire 协议，属纯死代码清理。影响：无行为变更；降低维护误导。
+
+- **上游活动节奏平稳**：本窗口 4 个 PR，以 avatar 基础设施修复与依赖维护为主；对比 6 月 15 日 digest 的 2 个 PR，合入量略增但无 simulation、inference 核心或 CI 大改。
+
+---
+
+## Watchlist
+
+1. **Avatar 热切换与 python-sdks 依赖**：[#5863](https://github.com/livekit/agents/pull/5863) PR 说明指出，avatar worker 在 swap 时的干净关闭依赖 [livekit/python-sdks#699](https://github.com/livekit/python-sdks/pull/699)；同日合入的 `livekit==1.1.9`（[#6102](https://github.com/livekit/agents/pull/6102)）可能改变 RTC 侧行为。建议在预发环境对 avatar 热切换端到端流程（转写同步、录音、房间参与者清理）做联合验证。
+
+2. **Cartesia 类型迁移**：[#6117](https://github.com/livekit/agents/pull/6117) 仅改类型提示、无运行时阻断；但若 CI 开启严格类型检查且代码硬编码 `cartesia/ink-2-latest`，合并上游后构建将失败。建议扫描代码库并统一改用 `cartesia/ink-2`。
+
+3. **Fork 漂移持续扩大**：本仓库 `main` 已 **20 天无合并**，落后提交数从 6 月 15 日的 111 增至 **115**（+4，均为本窗口上游合入）。若生产基于本 fork，需计划 bulk sync 以获取 avatar 热切换修复与 SDK 升级。
+
+---
+
+*生成时间：2026-06-16（自动化 cron）*
