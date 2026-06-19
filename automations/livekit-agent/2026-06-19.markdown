@@ -1,0 +1,35 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-18 00:01 UTC — 2026-06-19 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857) 等），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后约 136 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **6 个已合并 PR**，以插件默认模型/参数变更与 OpenAI 兼容性修复为主，无新版本发布。以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **Soniox STT 升级至 v5 并调整端点默认行为**（[#6126](https://github.com/livekit/agents/pull/6126)，2026-06-18 23:21 UTC）：默认模型改为 `stt-rt-v5`；新增 `endpoint_sensitivity`（`-1.0` ~ `1.0`，仅 v5 支持）；`max_endpoint_delay_ms` 默认从 `500` 提升至 `2000`（匹配 Soniox API 默认，缓解电话场景过早断句）。影响：未显式指定模型的 Soniox agent 将自动切到 v5，端点检测节奏变慢，需验证 IVR/数字播报等短停顿场景。
+
+- **AssemblyAI STT 新增 streaming `mode` 预设**（[#6156](https://github.com/livekit/agents/pull/6156)，2026-06-18 16:13 UTC）：暴露 u3-pro 精度/延迟三档——`min_latency`、`balanced`（服务端默认，推荐 voice agent）、`max_accuracy`（转录/事后分析）。影响：在 [#6119](https://github.com/livekit/agents/pull/6119) 切换默认模型后，可通过 `mode` 微调延迟与识别质量权衡；未设置时行为不变。
+
+- **OpenAI LLM 修复 mini/nano 模型 reasoning_effort 默认值**（[#6148](https://github.com/livekit/agents/pull/6148)，2026-06-18 15:12 UTC，closes [#6147](https://github.com/livekit/agents/issues/6147)）：`gpt-5.4-mini` 等 mini/nano 变体不再默认发送 `reasoning_effort='minimal'`（API 返回 400），改为 `'none'`。影响：使用 `openai.LLM(model="gpt-5.4-mini")` 且未显式传 `reasoning_effort` 的 agent 将不再因无效参数启动失败。
+
+- **FishAudio TTS 默认模型升级 + 韵律参数**（[#6159](https://github.com/livekit/agents/pull/6159)，2026-06-18 23:13 UTC）：默认模型 `s2-pro` → `s2.1-pro`；新增 `speed`（倍率）与 `volume`（dB 偏移）prosody 参数，默认 `NOT_GIVEN` 时请求不变。影响：未 pin 模型的 FishAudio 用户将静默切换模型；新参数可通过 `update_options` 动态调整。
+
+- **示例依赖对齐 1.6 系列**（[#6150](https://github.com/livekit/agents/pull/6150)，2026-06-18 11:49 UTC）：9 个 `examples/*/requirements.txt` 将 `livekit-agents` 约束更新为 `>=1.6`，与 6/17 发布的 1.6.1 保持一致。影响：从示例起步的新项目将直接拉取 1.6.x；本地 fork 若仍基于 5 月快照则与示例文档版本不一致。
+
+- **文档补全 Gemini TTS 示例索引**（[#6155](https://github.com/livekit/agents/pull/6155)，2026-06-18 23:17 UTC）：`examples/voice_agents/README.md` 补充 [#6134](https://github.com/livekit/agents/pull/6134) 引入的 `google_gemini_tts.py` 条目。影响：纯文档变更，无运行时行为变化。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游持续漂移（23 日无合并）**：本仓库 `main` 自 5/27 后未合入任何变更，上游 6/18 又合并 Soniox v5、FishAudio s2.1-pro、AssemblyAI `mode` 等 **默认行为变更**；若生产基于本 fork，需计划 rebase/merge 或至少评估插件默认差异。
+
+2. **插件默认模型 silent breaking change 叠加**：Soniox（[#6126](https://github.com/livekit/agents/pull/6126)）、FishAudio（[#6159](https://github.com/livekit/agents/pull/6159)）与昨日 AssemblyAI/Gemini TTS 变更形成连续默认切换；未 pin `model` 的 agent 升级后可能出现识别延迟、合成音色或 API 兼容性差异，建议在预发对比旧/新默认。
+
+3. **OpenAI mini/nano 路径需回归**：[#6148](https://github.com/livekit/agents/pull/6148) 仅覆盖 `reasoning_effort` 默认值；若 agent 显式传入 `'minimal'` 仍会 400。升级后应验证 `gpt-5.4-mini` / nano 系列 LLM 初始化与 tool-call 路径。
