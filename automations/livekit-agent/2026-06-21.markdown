@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-20 00:00 UTC — 2026-06-21 00:00 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新提交/合并**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857)–[#5859](https://github.com/livekit/agents/pull/5859) 等），相对上游 [livekit/agents](https://github.com/livekit/agents) `main` **落后 147 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **1 个已合并 PR**（2026-06-20 20:51 UTC）；无新版本发布、无依赖/安全类变更。以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **SLNG TTS 动态调速修复**（[#6175](https://github.com/livekit/agents/pull/6175)，关闭 [#6174](https://github.com/livekit/agents/issues/6174)）：`livekit-plugins-slng` 的 `TTS.update_options` 此前仅支持 `voice`/`language`，构造时设置的 `speed` 无法事后修改，且 `speed` 本已作为 `_TTSOptions` 字段经 `build_tts_init_payload` 写入 WebSocket 初始化载荷。修复为新增 `speed` 参数，并在值变更时与 voice/language 一致地 **invalidate 连接池**。影响：使用 SLNG 网关且需在会话中动态调整语速的 agent，此前只能重建 TTS 实例；升级后可直接调用 `update_options(speed=...)`。
+
+- **上游活动极低**：24 小时窗口内仅 1 次合并（`6b803edb`，单文件 +5 行），无 CI/文档/核心 voice 路径变更，无 incident 或 hotfix 迹象。
+
+- **版本发布静止**：上游最新 release 仍为 **livekit-agents@1.6.2**（2026-06-19 22:58 UTC），本窗口内 **无新 tag/发布**。
+
+- **本 fork 持续漂移**：`main` 自 5 月 27 日以来 **约 25 天无合并**；上游同期累计 147 个提交未同步，其中包含 6/19 的 1.6.2 发布及大量 voice/plugin 修复，本 fork 代码基线仍停留在 1.5.x 时代末段。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游差距扩大至 147 提交**：若生产或预发基于本 fork，需尽快规划 rebase/merge 或选择性 cherry-pick；长期不跟进会导致 SLNG、voice handoff、ToolError 等近期修复全部缺失。
+
+2. **SLNG `update_options` 无新增测试**：[#6175](https://github.com/livekit/agents/pull/6175) 仅修改 `tts.py`（+5 行），未附带单测；使用 SLNG 且依赖运行时调速的场景，建议在预发验证 `update_options(speed=...)` 后连接池重建与后续合成语速是否一致。
+
+3. **低流量日不代表低风险**：上游单日合并量小，但 fork 停滞本身即为 rollout 风险——任何基于本仓库的部署实质上冻结在 5 月下旬代码，与社区主线行为差异会持续累积。
