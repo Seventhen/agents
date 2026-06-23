@@ -1,0 +1,39 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-06-22 00:01 UTC → 2026-06-23 00:01 UTC**（与 cron 触发 `2026-06-23T00:01:33Z` 对齐）
+
+数据来源：`origin/main` 提交历史（`git log`）、GitHub API / `gh` 合并 PR 查询；上游对照：[livekit/agents](https://github.com/livekit/agents) `main`。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，`fix(voice): reset user turn tracker on clear_user_turn` [#5857](https://github.com/Seventhen/agents/pull/5857)）。`gh pr list --state merged --search "merged:>=2026-06-22"` 返回空列表。
+
+**上游追踪（[livekit/agents](https://github.com/livekit/agents) `main`）**：同期 **4 个已合并 PR** + **1 个 PyPI 发布**；本 fork 相对上游 **落后 151 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+---
+
+## 要点摘要
+
+- **livekit-agents@1.6.3 发布**（[#6189](https://github.com/livekit/agents/pull/6189)，合并于 2026-06-22 22:23 UTC）：GitHub Actions 自动版本 bump，全量包（`livekit-agents` + 50+ plugins）版本号升至 **1.6.3** 并发布至 PyPI。Release 收录 [#6175](https://github.com/livekit/agents/pull/6175)（slng TTS `speed` 暴露）、[#6166](https://github.com/livekit/agents/pull/6166)、[#6188](https://github.com/livekit/agents/pull/6188)、[#6185](https://github.com/livekit/agents/pull/6185)。
+
+- **Google Realtime 工具调用卡死修复**（[#6166](https://github.com/livekit/agents/pull/6166)，合并于 2026-06-22 02:13 UTC，`longcw`）：当 core 请求 `tool_choice="none"`（如在 tool 内调用 `generate_reply()`）时，Gemini Realtime 仍可能发出 tool call，导致 turn 永久等待。插件层现主动 reject 此类 tool call（Closes [#6002](https://github.com/livekit/agents/issues/6002)）。触及 `livekit-plugins-google/.../realtime_api.py`（+73/−4）与 `utils.py`（+28/−16）。
+
+- **EOT 推理超时行为恢复**（[#6188](https://github.com/livekit/agents/pull/6188)，合并于 2026-06-22 21:45 UTC，`chenghao-mou`）：恢复 text model 的 timeout 行为，并为 eot model 新增 timeout。改动覆盖 `inference/eot/base.py`、`voice/audio_recognition.py`、`voice/turn.py`，附带 `tests/test_audio_recognition_turn_detection.py` 测试。作者报告在极端小 endpointing delay 下验证通过。
+
+- **AssemblyAI 推理参数扩展**（[#6185](https://github.com/livekit/agents/pull/6185)，合并于 2026-06-22 21:54 UTC，`tinalenguyen`）：在 `livekit-agents/livekit/agents/inference/stt.py` 为 AssemblyAI inference STT 新增 4 行参数传递，允许调用方配置更多 inference 选项。
+
+- **本 fork 合入空窗延续**：自 2026-05-27 以来 `Seventhen/agents` `main` 未前进（已连续 **27 天**）；本周期无开放功能 PR 合入、无依赖 bot 提交、无 lockfile 安全变更触及本 fork `main`。
+
+---
+
+## Watchlist
+
+1. **Fork 漂移扩大至 151 commits**：上游已发布 **1.6.3**，本 fork 仍停留在 5 月版本。同步时需优先评估 Google Realtime `tool_choice="none"` 行为变更与 EOT timeout 逻辑对现有 voice agent 的影响。
+
+2. **EOT timeout rollout 风险**：[#6188](https://github.com/livekit/agents/pull/6188) 同时调整 text model 与 eot model 的超时路径；若生产环境使用自定义 endpointing delay 或 override `stt_node`，建议在合入 fork 前做 turn detection 回归，尤其长静音与快速打断场景。
+
+3. **Gemini Realtime 集成路径**：[#6166](https://github.com/livekit/agents/pull/6166) 在 plugin 层拦截 tool call 而非依赖 core 丢弃逻辑；使用 Google Realtime + 嵌套 tool/`generate_reply()` 的 agent 升级至 1.6.3 后应验证 follow-up 语音是否正常输出，避免 silent stall 变为 unexpected rejection。
+
+---
+
+*生成时间：2026-06-23（自动化 cron）*
