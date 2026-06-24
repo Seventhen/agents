@@ -1,0 +1,33 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-06-23 00:01 UTC → 2026-06-24 00:01 UTC**（与定时触发 `2026-06-24T00:01:35Z` 对齐的最近 24 小时）
+
+数据来源：`upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史、`gh pr view` 合并 PR 元数据。
+
+---
+
+## 要点摘要
+
+- **EOT（Turn Detector）错误不再自动重试** ([#6195](https://github.com/livekit/agents/pull/6195)、[#6196](https://github.com/livekit/agents/pull/6196))：`inference/eot/transports.py` 中，服务端返回的 `error` 消息、`ClientResponseError`、连接超时及通用连接失败均显式标记 `retryable=False`。EOT 推理或建连失败时将立即向上抛出，不再走 `_CloudTransport.run()` 内的重试循环。**影响**：减少故障时的重复请求与延迟堆积；若 turn detector 短暂不可用，会话可能更快失败而非静默重试恢复。
+
+- **livekit Python SDK 升级 1.1.9 → 1.1.11** ([#6194](https://github.com/livekit/agents/pull/6194))：`livekit-agents/pyproject.toml` 与 `uv.lock` 同步更新；`livekit-1.1.11` 于 2026-06-23 发布至 PyPI。**影响**：所有依赖 `livekit-agents` 的部署在下次 `uv sync`/安装时将拾取新版 RTC 绑定；需关注与 LiveKit 服务端/客户端 SDK 的版本矩阵兼容性。
+
+- **ElevenLabs TTS `language_code` 文档修正** ([#6197](https://github.com/livekit/agents/pull/6197))：移除「仅 `eleven_turbo_v2_5` 有效」的过时说明；改为「用于强制语言与文本规范化，模型不支持时会被忽略」。据 PR 描述，已与 ElevenLabs 支持确认：`eleven_multilingual_v2` 会从上下文推断语言并忽略 `language_code`；`eleven_flash_v2_5` 仍支持该参数。**影响**：纯文档变更，无运行时行为差异；可降低集成方误配语言码的预期偏差。
+
+- **本周期变更高度聚焦 EOT 子系统**：4 个合入 PR 中 2 个改 EOT 重试、1 个改依赖、1 个改文档；无新版本发布 bot 提交、无安全 advisory 或 CI 配置变更。
+
+- **与近期 EOT 修复形成连续迭代**：前一日合入的 [#6188](https://github.com/livekit/agents/pull/6188)（`fix(eot): restore timeout behavior for eot inference`，2026-06-22）恢复了 EOT 超时行为；本日 [#6195](https://github.com/livekit/agents/pull/6195)/[#6196](https://github.com/livekit/agents/pull/6196) 进一步收紧失败路径的重试策略，表明团队在 stabilizing turn detection 的错误处理语义。
+
+---
+
+## Watchlist
+
+1. **EOT 失败快速暴露、无重试兜底**：生产环境若依赖 EOT cloud inference 做 endpointing，建议在 turn detector 不可用场景验证 agent 降级/报错路径是否符合预期；两 PR 均未新增测试。
+2. **`livekit==1.1.11` rollout 风险**：小版本 bump 通常含 RTC FFI 修复；升级后建议在 room 连接、track publish/subscribe、数据通道等核心路径做 smoke test，尤其跨平台 wheel（macOS arm64/x86_64、manylinux、win_amd64）均已更新。
+3. **Fork 同步滞后**：本仓库 `origin/main` 较 `upstream/main` 落后 **155** commits；若自动化或内部镜像仅跟踪 fork，上述变更尚未进入本地 main，需安排 merge/rebase 拾取。
+
+---
+
+*生成时间：2026-06-24（自动化 cron）*
