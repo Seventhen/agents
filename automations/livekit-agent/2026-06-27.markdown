@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-26 00:01 UTC — 2026-06-27 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857)），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后约 176 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **9 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **语音 Agent 工具调用去重**（[#6227](https://github.com/livekit/agents/pull/6227)）：当上一轮工具仍在执行时，新 turn 的 LLM 会重复发起相同 tool call，导致副作用重复。修复通过在 `chat_ctx` 中注入 in-progress placeholder（`_inject_running_tool_calls` / `_strip_running_tool_calls`），并在 tool reply 转发前剥离。变更涉及 `agent_activity.py`、`generation.py`，新增 `tests/test_running_tool_placeholders.py`（+93 行）。影响：多轮对话 + 异步工具场景下重复 API 调用/副作用应消除。
+
+- **Worker 连接失败终态退出**（[#6103](https://github.com/livekit/agents/pull/6103)）：`AgentServer` 在 WebSocket 连接重试耗尽后，此前 `_conn_task` 异常未传播至 `run()`，进程可能静默挂起。修复通过 `_conn_task` done callback 将异常写入 `_close_future`，`aclose()` 侧 suppress 避免二次抛出。新增 `tests/test_worker_connection.py`（+52 行）。影响：K8s/进程管理器应能正确检测 worker 连接失败并重启；需确认编排层对 `run()` 抛异常的处理。
+
+- **OpenAI Realtime 空音频项清理**（[#5887](https://github.com/livekit/agents/pull/5887)）：此前对 trimmed 后内容为空的 audio item 跳过 `conversation.item.delete`，导致服务端上下文残留幽灵条目。修复移除该跳过逻辑，并新增 `tests/test_realtime/test_openai_realtime_model.py` 验证删除行为。影响：长会话 Realtime agent 的上下文同步应更准确；升级后建议观察多轮音频对话的 token/上下文大小。
+
+- **Deepgram 插件参数对齐与修复**（[#5362](https://github.com/livekit/agents/pull/5362)、[#6245](https://github.com/livekit/agents/pull/6245)）：长期 PR #5362 为 STT 补齐 `utterance_end_ms`、`dictation`、`redact`、`replace`、`search` 等 API 参数，修复 duplicate languages，扩展 TTS model 列表（`models.py` +221 行变更）；#6245 紧随其后移除 `stt.py` 中重复的 `redact` 传参（-15 行）。影响：Deepgram 用户可透传更多官方 API 选项；若已自行 workaround 缺参问题，升级后应回归 STT/TTS 行为。
+
+- **Anthropic provider 校验兼容**（[#6216](https://github.com/livekit/agents/pull/6216)）：将 trailing dummy 内容从空白字符改为非空白字符，以满足 provider 校验要求（`anthropic.py` 1 行变更）。影响：使用 Anthropic LLM 且触发 provider format 路径的应用，此前可能因校验失败而报错。
+
+- **Phonic Realtime 流式模式**（[#6236](https://github.com/livekit/agents/pull/6236)）：WebSocket 切换为 `stream_ahead_of_real_time` 模式，采样率固定 24000 Hz（`realtime_model.py` +29 行）。影响：Phonic 集成方的音频延迟与音质特征将变化，需端到端验证。
+
+- **安全依赖更新**（[#6243](https://github.com/livekit/agents/pull/6243)）：`msgpack` 升级至 **v1.2.1**（Renovate 标记 `[security]`），仅 `uv.lock` 变更。影响：依赖 msgpack 序列化的 IPC/通信路径获得安全补丁；建议同步 lockfile。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游漂移加剧**：本仓库 `main` 已一个月无合并，上游同期含 voice 核心、worker 生命周期、Deepgram 大改等多项修复；生产若基于本 fork，需尽快计划 rebase/merge 或 cherry-pick 关键 PR（尤其 #6227、#6103）。
+
+2. **#5362 Deepgram 大 PR 落地风险**：+221 行跨 STT/TTS/models，为长期积压合并；使用 Deepgram 的生产环境应在预发回归 redact、languages、TTS model 选择与 utterance_end 行为。
+
+3. **Worker 异常传播语义变更**：#6103 使连接失败从"静默挂起"变为 `run()` 抛异常；需确认部署脚本、健康检查与 `aclose()` 调用方对新失败模式兼容，避免误报或漏重启。
