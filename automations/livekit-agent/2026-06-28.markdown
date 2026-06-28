@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-06-27 00:01 UTC — 2026-06-28 00:01 UTC**（与每日 cron 触发对齐）
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`main` 仍停留在 2026-05-27（[#5857](https://github.com/livekit/agents/pull/5857)），相对上游 [livekit/agents](https://github.com/livekit/agents) **落后约 178 个提交**。
+
+**上游追踪（livekit/agents `main`）**：同期 **2 个已合并 PR**；以下要点均来自上游提交/PR 证据。
+
+---
+
+## 要点变更
+
+- **OpenAI Realtime 孤儿响应清理**（[#6244](https://github.com/livekit/agents/pull/6244)，关闭 [#6223](https://github.com/livekit/agents/issues/6223)）：当 `generate_reply` 在服务端发出 `response.created` 之前被中断或超时，裸 `response.cancel` 无效，服务端仍会创建响应，导致 agent 误播或阻塞后续 `generate_reply`（"conversation already has an active response"）。修复通过 `_discarded_event_ids` 追踪被取消/超时的 `event_id`，在 `response.created` 到达时按 `response_id` 取消，并用 `_DiscardedGeneration` 哨兵跳过后续事件（`realtime_model.py` +65/-8 行）。影响：使用 OpenAI Realtime 且频繁打断/超时的语音 agent，应不再出现"幽灵响应"卡死会话。
+
+- **Realtime 会话重连与超时路径加固**（[#6244](https://github.com/livekit/agents/pull/6244)）：`_close_current_generation`、重连等待、以及各 `_handle_response_*` 处理器均增加对 `_DiscardedGeneration` 的分支处理；会话重连时清空 `_discarded_event_ids`。影响：打断与重连交叉场景下，生成状态机更一致；升级后建议在 interrupt + reconnect 组合场景做回归。
+
+- **CI 单测标记修复**（[#6261](https://github.com/livekit/agents/pull/6261)）：为 `tests/test_realtime/test_openai_realtime_model.py` 添加 `pytestmark = pytest.mark.unit`（+4 行），修复 CI 中 realtime 单测未按 unit 套件运行的问题。影响：仅测试基础设施；不改变运行时行为，但确保 #5887 引入的空 audio item 删除测试能在 CI 稳定执行。
+
+- **跨仓库同步信号**：[#6244](https://github.com/livekit/agents/pull/6244) 合并后，[agents-js #1897](https://github.com/livekit/agents-js/pull/1897) 与 [#1899](https://github.com/livekit/agents-js/pull/1899) 被 bot 提及，表明 JS SDK 侧正在跟进同类 Realtime 修复。影响：双栈（Python + JS）用户应关注两端版本对齐。
+
+---
+
+## Watchlist
+
+1. **Fork 与上游漂移持续扩大**：本仓库 `main` 已逾一个月无合并，上游昨日仍仅有 Realtime 专项修复，但累计落后 178 提交；生产若基于本 fork，#6244 等 Realtime 关键修复需尽快 cherry-pick 或计划整体 rebase。
+
+2. **#6244 行为变更与默认启用**：PR 说明将"取消超时生成"设为默认行为（非可配置选项），且为 OpenAI Realtime 专有逻辑；依赖 interrupt/timeout 语义的生产环境应在预发验证：打断后是否仍偶发多余 TTS、以及 `generate_reply` 超时后的恢复时延。
+
+3. **Realtime 测试覆盖仍偏薄**：#6261 仅修复 CI 标记，#6244 未新增对应单测（Devin Review 曾标注潜在问题）；建议在升级后手动覆盖 interrupt-before-`response.created` 与 10s 超时两条路径，或关注上游后续补测 PR。
