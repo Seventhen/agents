@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+**Date range covered:** 2026-06-28T00:01:42Z – 2026-06-29T00:01:42Z（UTC，对应 cron 触发前 24 小时）
+
+**数据源:** [livekit/agents](https://github.com/livekit/agents) `main`（`upstream/main`）
+
+---
+
+## 关键变更
+
+- **[#6120](https://github.com/livekit/agents/pull/6120) 合并：Realtime 用户转写事件保留 `item_id`**（`75916ced`，2026-06-28T19:08:16Z by @davidzhao）— 修复 [#6109](https://github.com/livekit/agents/issues/6109)。此前 `AgentActivity._on_input_audio_transcription_completed` 在将 `InputTranscriptionCompleted` 转发为 `UserInputTranscribedEvent` 时丢弃了 `item_id`，导致单次发言产生的大量 interim 事件无法按 utterance 去重。
+
+- **用户/系统影响：** 监听 `user_input_transcribed` 的集成方（如前端占位 UI、"用户已说完" 触发逻辑）现在可通过稳定的 `item_id` 关联同一次发言的所有 interim/final 转写，无需再订阅 OpenAI 专属的 `openai_server_event_received` 等 provider 原始事件，跨 OpenAI / xAI / Gemini Realtime 更可移植。
+
+- **API 变更：** `UserInputTranscribedEvent` 新增可选字段 `item_id: str | None = None`（`voice/events.py`）；`agent_activity.py` 透传 `ev.item_id`。向后兼容——未使用该字段的现有 handler 不受影响。
+
+- **测试覆盖：** 新增 `test_realtime_user_input_transcription_preserves_item_id`（`tests/test_agent_session.py`），验证 item ID 从 `InputTranscriptionCompleted` 到 `UserInputTranscribedEvent` 的传递。
+
+- **本窗口活动量较低：** 过去 24 小时 upstream 仅 1 次 merge（+33 / −4 行，3 个文件）。无依赖升级、安全补丁或新版本发布（最近 release 仍为 `livekit-agents@1.6.4`，2026-06-24）。
+
+- **Realtime 语音层持续演进（上下文）：** 前一窗口已合并 [#6244](https://github.com/livekit/agents/pull/6244)（OpenAI Realtime 中断/超时后丢弃 orphan response）和 [#6261](https://github.com/livekit/agents/pull/6261)（CI realtime_model 测试 marker 修复）。本窗口的 #6120 同属 voice/realtime 事件链路质量改进。
+
+- **Fork 同步状态：** `Seventhen/agents` `main` 落后 upstream **179 commits**，尚未包含 #6120；需定期 sync 以避免本地开发与上游行为漂移。
+
+---
+
+## Watchlist
+
+1. **`item_id` 为可选字段：** 非 Realtime 路径或部分 provider 可能仍返回 `None`；依赖去重的集成应做好 fallback，并在升级后验证 OpenAI/xAI/Gemini 各路径行为。
+2. **Fork 同步缺口（179 commits）：** 本地 fork 缺少近期 voice/realtime 修复（含本窗口 #6120 及前序 #6244），合并或 rebase upstream 前需评估冲突与回归风险。
+3. **Realtime 事件链路回归面：** 过去 48h 内 voice 层连续 3 次修复（orphan response、CI marker、item_id 透传），建议对 `AgentSession` + Realtime 模型的 interrupt/转写/响应流程做一次端到端冒烟，确认无交叉回归。
