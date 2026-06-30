@@ -1,0 +1,33 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-06-29 00:02 UTC → 2026-06-30 00:02 UTC**（与定时触发 `2026-06-30T00:02:50Z` 对齐的最近 24 小时）
+
+数据来源：`upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史、`gh pr view` 合并 PR 元数据。
+
+---
+
+## 要点摘要
+
+- **AssemblyAI STT 新增 `language_code` 语言导向参数** ([#6219](https://github.com/livekit/agents/pull/6219))：`livekit-plugins-assemblyai/stt.py` 新增 connect-time 参数，可将转写偏向指定语言（如 `en`、`es`、`fr`），替代默认的多语言自动检测/代码切换。值经 `LanguageCode` 规范化为 ISO 639-1 后写入 `live_config` querystring。**影响**：已知单语会话可提升短句/歧义词准确率；仅支持 Universal-3 Pro 系列模型（`u3-rt-pro`、`u3-rt-pro-beta-1`、`universal-3-5-pro`），其他模型传入会 `ValueError`。
+
+- **OpenAI Realtime 修复零音频播放时的 truncate 错误** ([#6158](https://github.com/livekit/agents/pull/6158)，修复 [#6157](https://github.com/livekit/agents/issues/6157))：`realtime_model.py` 中，当 agent 回复在首帧音频播放前被中断（`audio_end_ms == 0`）时，不再发送 `conversation.item.truncate`（API 会返回 `unsupported_content_type`），改为发送 `conversation.item.delete` 清理远端 chat context 中未播放的音频消息。**影响**：消除打断场景下的 Realtime API 错误；远端上下文语义从「截断」变为「删除」未播放项。
+
+- **本周期变更量较低、高度聚焦插件层**：仅 2 个 PR 合入，分别触及 AssemblyAI STT 与 OpenAI Realtime；无核心 `voice/`、`llm/` 框架变更、无依赖 bump、无安全 advisory 或 CI 配置改动。
+
+- **两 PR 均附带单元测试**：`tests/test_plugin_assemblyai_stt.py` 新增 7 项 `language_code` 覆盖（默认值、模型门禁、querystring 透传、connect-time only）；`tests/test_openai_realtime_chat_ctx.py` 新增 truncate/delete 分支断言。
+
+- **与近期 OpenAI Realtime 稳定性修复形成连续迭代**：上游 `origin/main` 尚未合入的近期 PR 包括 [#6244](https://github.com/livekit/agents/pull/6244)（丢弃 interrupt/timeout 后的孤立 response）与 [#6261](https://github.com/livekit/agents/pull/6261)（CI 修复），表明 Realtime 打断/超时路径仍是活跃维护区。
+
+---
+
+## Watchlist
+
+1. **Fork 同步滞后**：本仓库 `origin/main` 较 `upstream/main` 落后 **181** commits；上述 2 个 PR 尚未进入 fork main，若内部镜像仅跟踪 fork 需安排 merge/rebase 拾取。
+2. **AssemblyAI `language_code` 误配风险**：参数仅对 u3-pro 系列生效且为 connect-time only；在非支持模型上设置会构造期抛错，在 universal-streaming 模型上不会导向语言——集成方需确认模型选择与参数匹配。
+3. **OpenAI Realtime 打断路径语义变化**：零音频播放时从 truncate 改为 delete，可能影响依赖远端 chat context 完整性的多轮对话场景；建议在 agent 被打断（barge-in）流程做回归验证。
+
+---
+
+*生成时间：2026-06-30（自动化 cron）*
