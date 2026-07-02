@@ -1,0 +1,41 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-07-01 00:00 UTC → 2026-07-02 00:00 UTC**（与 cron 触发 `2026-07-02T00:01:56Z` 对齐）
+
+数据来源：`git log upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史与 PR 描述。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27）。相对上游 **落后 192 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+**上游追踪（livekit/agents `main`）**：同期 **5 个 PR 合入**，涵盖工具调用状态流式事件、STT fallback 时间戳修复、Worker 优雅下线与 Rime TTS 语速控制。
+
+---
+
+## 要点摘要
+
+- **工具调用状态流式事件（`tool_status_updated`）** ([#6100](https://github.com/livekit/agents/pull/6100))：新增 `ToolStatusUpdatedEvent` 及 `ToolCallStarted` / `ToolCallUpdated` / `ToolCallEnded` / `ToolReplyUpdated` 类型，`tool_executor.py` 与 `remote_session.py` 贯通生命周期，`SessionHost` 通过新 proto `AgentSessionEvent.ToolStatusUpdated` 转发至远端会话；`async_tool_agent.py` 示例展示前端订阅。**影响**：异步/长耗时工具可实时展示进度（`ctx.update()`）；+729 行变更，含 `test_tools.py`（+369 行）与 `test_session_host.py` 扩展。**依赖**：`livekit/protocol#1625` 与 [python-sdks#716](https://github.com/livekit/python-sdks/pull/716) 的生成绑定需同步升级。
+
+- **STT Fallback 时间戳与打断窗口修复** ([#6246](https://github.com/livekit/agents/pull/6246))：`fallback_adapter.py` 在 STT 流切换时持久化 `stream start time offset`，避免切换后时间戳回退到过去；`audio_recognition.py` 收紧 barge-in 时 transcript 持有的 wall-clock 窗口，防止 agent 开讲前滞留过期转写。**影响**：多 STT 提供商 fallback 场景下字幕时序更准确，打断体验更稳定；新增 `test_interruption_hold_window.py`（+92 行）。
+
+- **Worker 优雅下线：drain 超时延长至 1 小时** ([#6286](https://github.com/livekit/agents/pull/6286))：`worker.py` 将 `DRAIN_TIMEOUT` 从 1800s（30 分钟）提升至 **3600s（1 小时）**，配合新部署 rollout 时 SIGTERM 触发的 drain 流程。**影响**：长会话 job 在滚动部署中有更充裕的收尾时间；若自定义 `drain_timeout`，行为不变。
+
+- **Shutdown reason 默认值补齐** ([#6284](https://github.com/livekit/agents/pull/6284))：`job_proc_lazy_main.py` 为各类 shutdown 路径设置明确默认 reason（如 `"parent process shutdown"`、`"room disconnected"`、`"user requested"`、`"job crashed"`），不再允许空字符串流入 `Exiting` 与回调。**影响**：运维日志与 shutdown 回调可区分退出原因，便于排查异常 job 结束。
+
+- **Rime TTS：`speed_alpha` 支持 arcana / coda 模型** ([#6287](https://github.com/livekit/agents/pull/6287))：WebSocket 端点忽略 `timeScaleFactor`，仅 `speedAlpha` 生效；此前 mist 已支持，本 PR 为 arcana 与 coda 补齐 `_model_params` 透传及 `update_options` 接线。**影响**：Rime WebSocket TTS 用户可统一用 `speed_alpha` 控制语速；PR Test Plan 中手动验证项尚未勾选。
+
+- **本周期无依赖 bump 或安全 advisory**：5 个 PR 均未触及 `uv.lock` 或 Renovate/Dependabot 提交。
+
+---
+
+## Watchlist
+
+1. **Fork 漂移扩大至 192 commits**：含本日 5 个上游 PR 及此前未同步的 tool status 流式事件、STT fallback 修复等；若生产基于本 fork，需规划 bulk sync，优先验证 `tool_status_updated` 事件链路与 STT fallback 路径。
+
+2. **#6100 跨仓库依赖**：需确认 `livekit` Python SDK 与 protocol 生成代码已包含 `ToolStatusUpdated` proto；版本不匹配时 remote session 事件转发可能静默失败或运行时异常。
+
+3. **#6286 部署 drain 行为变更**：1 小时 drain 窗口会延长 SIGTERM 后 worker 存活时间，可能影响 K8s `terminationGracePeriodSeconds` 与负载均衡摘流策略；建议核对编排层超时配置是否与新版默认值对齐。
+
+---
+
+*生成时间：2026-07-02（自动化 cron）*
