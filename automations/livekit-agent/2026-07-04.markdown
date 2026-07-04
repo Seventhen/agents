@@ -1,0 +1,39 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-07-03 00:00 UTC → 2026-07-04 00:02 UTC**（与 cron 触发 `2026-07-04T00:02:42Z` 对齐）
+
+数据来源：`git log upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史与 GitHub API 已合并 PR 查询。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 206 个提交**（`git rev-list --count origin/main..upstream/main`，较昨日 +4）。
+
+**上游追踪（livekit/agents `main`）**：同期 **4 个 PR 合入**，以可观测性修复、OpenAI 插件增强与 LiveAvatar 错误透传为主；无版本发布或依赖 bump。
+
+---
+
+## 要点摘要
+
+- **TTS TTFB 延迟归因修复** ([#6300](https://github.com/livekit/agents/pull/6300)，2026-07-03 20:23 UTC)：此前 pipeline 将 `tts_node` 的 TTFB 仅锚定到「首个 token 到达」，忽略了句子实际送入 TTS 的时间点。本次在 `types.py` 新增 `USERDATA_TTS_STARTED_TIME`，由 `tts.py` / `fallback_adapter.py` / `stream_adapter.py` 在文本送入 provider 时打点，`voice/generation.py` 优先用该锚点计算 TTFB；自定义 `tts_node` 仍回退到首 token 时间。**影响**：OpenTelemetry `ATTR_RESPONSE_TTFB` 与依赖该指标的 dashboard 数值可能上升（更接近真实 provider 延迟）；+139/−5 行，含 `test_agent_session.py` 与 `test_tts_fallback.py`（+62 行）回归。
+
+- **OpenAI Responses 工具 schema 原地变异修复** ([#6305](https://github.com/livekit/agents/pull/6305)，08:28 UTC)：`to_responses_fnc_ctx()` 处理 `RawFunctionTool` 时曾直接向 `tool.info.raw_schema` 写入 `"type": "function"`，导致同一 schema 被后续其他 provider 转换复用时携带 Responses 专属字段。现改为拷贝后再修改（`llm/_provider_format/openai.py`）；`test_tools.py` 新增 17 行断言。**影响**：多 provider 工具链或共享 `raw_schema` 的 agent 此前可能出现静默序列化污染；升级后应验证 Grok/Bedrock 等路径的工具定义未被意外改写。
+
+- **OpenAI STT 支持 temperature 参数** ([#6307](https://github.com/livekit/agents/pull/6307)，08:52 UTC，closes [#6303](https://github.com/livekit/agents/issues/6303))：`livekit-plugins-openai/stt.py` 新增 `temperature` 构造参数并透传至 API（+27 行）。**影响**：使用 OpenAI 转写且需调节采样随机性的场景可直接配置；默认值行为应与升级前一致。
+
+- **LiveAvatar 保留 provider 状态错误** ([#6306](https://github.com/livekit/agents/pull/6306)，12:01 UTC)：`LiveAvatarAPI._post()` 抛出的 `APIStatusError`（含 status code 与 response body）此前可能被通用 retry fallback 吞掉。现确保状态类错误向上透传（`api.py` +3 行）；新增 `tests/test_api.py`（+45 行）。**影响**：LiveAvatar 集成方可获得可区分的 HTTP 错误与 retry 决策依据，便于排查 avatar 会话失败根因。
+
+- **本周期活动节奏偏轻**：4 个 PR 均为 targeted fix/feature，对比昨日 10 个 PR（Realtime fallback、EOT 重构、Tavus 迁移等）合入量明显下降；无 `uv.lock`、Renovate/Dependabot 或 PyPI 发布 bot 提交。
+
+---
+
+## Watchlist
+
+1. **Fork 漂移继续扩大至 206 commits**（+4 自 7/3 日报）：含今日 TTFB 度量语义变更与 OpenAI 工具链修复；若生产基于本 fork，同步上游后需重校 TTS 延迟 SLO 与多 provider 工具回归。
+
+2. **#6300 TTFB 指标语义变化**：修复后 TTFB 可能包含分句缓冲时间（如 Blingfire 分句，见昨日 [#6301](https://github.com/livekit/agents/pull/6301)）；依赖历史 TTFB 阈值的告警或 A/B 对比需在升级后重新标定基线。
+
+3. **#6305 与昨日 Responses 工具链修复叠加**：7/2–7/3 窗口内已有 [#5865](https://github.com/livekit/agents/pull/5865) 等 Responses 序列化修复，今日又堵住 `raw_schema` 变异路径；使用 `RawFunctionTool` + 多 provider 转换的 agent 建议在预发环境做一次工具调用端到端验证。
+
+---
+
+*生成时间：2026-07-04（自动化 cron）*
