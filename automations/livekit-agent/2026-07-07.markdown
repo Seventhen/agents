@@ -1,0 +1,41 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-07-06 00:02 UTC → 2026-07-07 00:02 UTC**（与 cron 触发 `2026-07-07T00:02:21Z` 对齐）
+
+数据来源：`git log upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史与 GitHub API 已合并 PR 查询。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 217 个提交**（`git rev-list --count origin/main..upstream/main`，较昨日 +10）。
+
+**上游追踪（livekit/agents `main`）**：同期 **10 个 PR 合入**，涵盖 voice 核心竞态/泄漏修复、TTS 表现力大功能、AWS Bedrock 多模态修复及 CI 依赖升级。
+
+---
+
+## 要点摘要
+
+- **Expressive Mode 合入（重大功能）** ([#6116](https://github.com/livekit/agents/pull/6116)，2026-07-07 00:00 UTC，Tina Nguyen)：新增 LLM 驱动的 TTS 韵律标记管线（`tts/_provider_format.py`），支持 Cartesia / ElevenLabs / Inworld 等 provider 原生语法转换；开启 expressiveness 时按 provider 发送上限批量分句（Inworld 900、Cartesia 400 字符）。`ExpressiveContent` 会写回 assistant 消息并在后续轮次重注入。**影响**：drive-thru、frontdesk、healthcare、survey 等示例已接入 conversational / customer-service / healthcare 预设；升级后 TTS 输出风格与 transcript 剥离逻辑将发生变化，需做端到端语音回归。
+
+- **Voice 会话稳定性三连修** ([#6315](https://github.com/livekit/agents/pull/6315)、[#6318](https://github.com/livekit/agents/pull/6318)、[#6304](https://github.com/livekit/agents/pull/6304))：`#6315` 修复 `session.run()` 与 `AgentTask` handoff 竞态（closes [#6313](https://github.com/livekit/agents/issues/6313)，1.6.1 可 hang）；`#6318` 在 `AgentSession._aclose_impl` 中对称取消/等待 `_forward_video_atask`，消除视频转发任务泄漏；`#6304` 新增 `SpeechHandle.exception()`（fixes [#6224](https://github.com/livekit/agents/issues/6224)），在 `await handle` 不抛错的前提下让应用层可检测 realtime `generate_reply` / `say` 失败。**影响**：使用 `on_enter` + tool handoff、视频输入或 realtime 语音生成的 agent 应优先验证升级。
+
+- **AWS Bedrock 多模态格式修复** ([#6328](https://github.com/livekit/agents/pull/6328)，2026-07-06 22:38 UTC，VectorPeak)：`ChatContext.to_provider_format(format="aws")` 现根据 `SerializedImage.mime_type` 映射 Bedrock `ImageBlock.format`（png/jpeg/gif/webp），不再一律声明为 `jpeg`。**影响**：向 Bedrock 发送 PNG/GIF/WebP `ImageContent` 的 agent 此前会收到格式不匹配请求；OpenAI / Anthropic / Google 路径未变。
+
+- **插件与 API 增量** ([#6273](https://github.com/livekit/agents/pull/6273)、[#6267](https://github.com/livekit/agents/pull/6267)、[#5131](https://github.com/livekit/agents/pull/5131))：ElevenLabs STT 新增 `enable_logging`（与既有 TTS 实现对齐）；Anam avatar 支持 director notes 配置（Cara 4 模型，preset + expressivity slider，向后兼容）；`ChatContext` 新增公开 `remove()` 方法（closes [#5085](https://github.com/livekit/agents/issues/5085)），可按 ID 或 `ChatItem` 实例移除消息项。
+
+- **CI 稳定性与依赖** ([#6331](https://github.com/livekit/agents/pull/6331)、[#6325](https://github.com/livekit/agents/pull/6325))：`#6331` 将 TTS 测试 PCM 校验从 allow-list 改为 deny-list（拒绝 mp3/aac/ogg 等压缩格式），修复 ffmpeg 将原始 PCM 误识别为 `lmlm4` 导致的间歇性 CI flake（如 groq-stream-adapter、deepgram 用例）；`#6325` 将 `actions/checkout` v6 → v7（10 个 workflow 文件），Renovate 自动合并。
+
+- **1.6.5 发布 PR 仍开放** ([#6302](https://github.com/livekit/agents/pull/6302)，最后更新 2026-07-04)：上游 PyPI 最新仍为 `livekit-agents@1.6.4`；今日合入的 voice 修复与 expressive mode 尚未伴随正式版本发布。
+
+---
+
+## Watchlist
+
+1. **#6116 Expressive Mode rollout 风险**：跨 TTS provider 的标记语法、分句批量与 transcript 剥离均为新行为；示例 agent 已默认接入预设，生产升级前建议对比 expressiveness 开/关下的延迟、TTFB 与语音自然度。大 PR 同时携带 STT/telemetry/audio-recognition 变更，回归面较宽。
+
+2. **#6315 handoff 修复需场景验证**：虽已于今日合入，但 `on_enter` 触发 tool handoff 的路径在 1.6.1 曾导致 hang；未使用 `capture_run=True` 的现有 agent 应在 staging 重跑 handoff + 连续 `session.run()` 序列。关注是否仍有 draining/pausing 相关 `RuntimeError`。
+
+3. **Fork 漂移 217 commits + 开放修复未合入**：含昨日 SDK 1.1.13 bump（[#6311](https://github.com/livekit/agents/pull/6311)）及今日全部 voice/tts 变更；同时 [#6335](https://github.com/livekit/agents/pull/6335)（OpenAI realtime WebSocket `aclose()` 挂起）于 7/6 晚间提交仍 open，使用 OpenAI realtime 且频繁重连的部署应关注。
+
+---
+
+*生成时间：2026-07-07（自动化 cron）*
