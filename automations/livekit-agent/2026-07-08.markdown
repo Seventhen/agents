@@ -1,0 +1,39 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-07-07 00:03 UTC → 2026-07-08 00:03 UTC**（与 cron 触发 `2026-07-08T00:02:59Z` 对齐）
+
+数据来源：`git log upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史与 GitHub API 已合并 PR 查询。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 226 个提交**（`git rev-list --count origin/main..upstream/main`，较昨日 +9）。
+
+**上游追踪（livekit/agents `main`）**：同期 **10 个 PR 合入**，主题集中在 Expressive Mode 迭代与回滚、voice/TTS 可靠性、插件增量及依赖清理。
+
+---
+
+## 要点摘要
+
+- **Expressive Mode 快速迭代（Fish Audio + 标记方言 + 节奏修复）** ([#6232](https://github.com/livekit/agents/pull/6232)、[#6347](https://github.com/livekit/agents/pull/6347)、[#6350](https://github.com/livekit/agents/pull/6350))：`#6232` 为 Fish Audio 接入 expressive mode，并新增运行时 `Agent.update_expressive()`；`#6347` 引入 `<expr/>` 表达标记方言，大幅重构 `tts/_provider_format.py`（+704/-288 行）并新增 `test_expr_markup.py`；`#6350` 修复标记标签影响 TTS 节奏的问题，更新 `transcription/synchronizer.py` 并补充 `test_transcript_sync_markup.py`。**影响**：昨日合入的 #6116 功能面仍在快速演进，使用 Cartesia/ElevenLabs/Inworld/Fish Audio 的 agent 需关注标记语法与 transcript 同步行为变化。
+
+- **Voice pipeline 结构化输出回滚** ([#6345](https://github.com/livekit/agents/pull/6345)，Tina Nguyen)：从 voice pipeline 移除 #6116 携带的结构化 LLM 输出能力（`Agent.llm_output_format`、`llm.Response`/`ResponseField`、`ChatMessage.llm_output`、generation 中的 partial-JSON 解析等，共 -238 行）。Expressive mode 本身保留。**影响**：依赖 `llm_output_format` 或 `run(output_type=BaseModel)` 结构化响应的 voice agent 将在升级后失效；同日合入的 `#6080`（`run(output_type=...)` 重试逻辑，+141 行）与此次回滚存在交叉，需确认是否仍适用。
+
+- **Voice 输出重试机制合入** ([#6080](https://github.com/livekit/agents/pull/6080)，Théo Monnom)：为 `session.run(output_type=...)` 新增输出重试逻辑，扩展 `run_result.py` 与 `_exceptions.py`。**影响**：提升结构化/类型化输出在 transient 失败下的韧性；但与 `#6345` 同日合入的回滚形成张力——使用 `output_type` 的 agent 应验证升级后行为是否符合预期。
+
+- **TTS / 插件增量** ([#6317](https://github.com/livekit/agents/pull/6317)、[#6343](https://github.com/livekit/agents/pull/6343))：xAI TTS 新增 HTTP 连接池（`livekit-plugins-xai/tts.py`，+120 行测试）；LemonSlice avatar 支持直接上传图片（`lemonslice/api.py` 扩展 multipart 上传）。**影响**：高并发 xAI TTS 场景减少连接开销；LemonSlice 用户可跳过 URL 中转直接传图。
+
+- **核心 API 与依赖清理** ([#6348](https://github.com/livekit/agents/pull/6348)、[#6341](https://github.com/livekit/agents/pull/6341)、[#6320](https://github.com/livekit/agents/pull/6320))：`ChatMessage` 新增 `plain_text_content` 属性，已在 `room_io/_output.py`、`transcription/synchronizer.py` 及 turn detector 中落地，统一 markup 剥离后的纯文本访问；OpenAI inference LLM 禁用 SDK 内置 `max_retries`（避免与框架层重试叠加）；`livekit-blingfire` 插件从 monorepo 移除（-411 行，已迁移至独立仓库）。**影响**：expressive mode 下 transcript/turn detection 行为更一致；依赖 blingfire 的 agent 需改引独立包。
+
+---
+
+## Watchlist
+
+1. **#6345 结构化输出回滚 + #6080 重试逻辑交叉风险**：同日合入的"移除 structured output"与"output retries for run(output_type=...)"方向矛盾；使用 `output_type=BaseModel` 或 `llm_output_format` 的 voice agent 升级后可能静默行为变化。建议在 staging 验证 `session.run()` 返回类型与重试语义。
+
+2. **Expressive Mode 连续三日高频变更**：#6116（昨日）→ #6232/#6347/#6350（今日），标记方言、Fish Audio、节奏修复均在 24h 内落地；生产环境若已开启 expressiveness，建议做 TTS 延迟/TTFB/自然度 A/B 对比，并关注开放 PR [#6344](https://github.com/livekit/agents/pull/6344)（xAI prompt 调整）。
+
+3. **开放修复 PR 待合入 + Fork 漂移 226 commits**：[#6349](https://github.com/livekit/agents/pull/6349)（中断时保留已完成 tool results，fixes #3702）与 [#6346](https://github.com/livekit/agents/pull/6346)（TTS ChunkedStream 重试 `request_id` 污染修复）均已提交但未合入；[#6342](https://github.com/livekit/agents/pull/6342)（opt-in PII redaction）亦在 review 中。使用 tool handoff + 用户打断、或 Deepgram 等 ChunkedStream TTS 的部署应关注。
+
+---
+
+*生成时间：2026-07-08（自动化 cron）*
