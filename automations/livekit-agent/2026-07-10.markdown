@@ -1,0 +1,44 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-07-09 00:03 UTC → 2026-07-10 00:03 UTC**（与 cron 触发 `2026-07-10T00:03:00Z` 对齐）
+
+数据来源：`git log upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史与 GitHub API 已合并 PR 查询。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 238 个提交**（`git rev-list --count origin/main..upstream/main`，较昨日 +10）。
+
+**上游追踪（livekit/agents `main`）**：同期 **10 个 PR 合入**（较昨日 2 个显著回升），涵盖 **1.6.5 PyPI 发布**、核心 API 语义调整、voice 会话可靠性修复，以及 expressive mode 公开接口下线。
+
+---
+
+## 要点摘要
+
+- **全量包发布 `livekit-agents@1.6.5`** ([#6371](https://github.com/livekit/agents/pull/6371)，2026-07-09 19:09 UTC)：所有 `livekit-agents` 与 50+ 插件包版本号同步升至 1.6.5 并发布 PyPI。**影响**：生产环境升级需对齐整包版本；本 fork 尚未合入任何 1.6.x 变更。
+
+- **核心文本字段语义翻转（AGT-3103）** ([#6353](https://github.com/livekit/agents/pull/6353)，2026-07-09 19:08 UTC)：`ChatMessage.text_content` 现为**去除 `<expr/>` 标签的干净文本**；原"原始含标签"语义迁移至新属性 `raw_text_content`（`plain_text_content` 已移除）。波及 `chat_context.py`、各 provider format、realtime 模型及 telemetry，并新增 `test_expr_markup.py`（+63 行）。**影响**：依赖 `plain_text_content` 或假设 `text_content` 含 expressive 标签的下游代码需迁移，属潜在破坏性变更。
+
+- **Voice 会话可靠性三连修**：
+  - [#6361](https://github.com/livekit/agents/pull/6361)（12:13 UTC）：`Toolset` 内工具（如 `EndCallTool`）现正确遵守 `IGNORE_ON_ENTER`，防止问候语回合误触发 `end_call` 导致秒挂（fixes [#6354](https://github.com/livekit/agents/issues/6354)）；含 `test_agent_session.py` +183 行回归。
+  - [#6360](https://github.com/livekit/agents/pull/6360)（12:13 UTC）：`send_dtmf_events` 改为从活跃 session room 发 DTMF，修复 warm transfer 场景 DTMF 误发到主叫方（fixes [#6357](https://github.com/livekit/agents/issues/6357)）。
+  - [#6362](https://github.com/livekit/agents/pull/6362)（08:11 UTC）：Azure STT 错误取消后不再无限挂起，改为抛出 `APIConnectionError` 触发重试/fallback；新增 `test_plugin_azure_stt.py`。
+
+- **Expressive Mode 公开接口下线** ([#6370](https://github.com/livekit/agents/pull/6370)，2026-07-09 18:47 UTC)：移除 `AgentSession`/`Agent` 的 `expressive` 参数与导出，examples 中相关用法已清除；内部 pipeline 保留但硬编码 `_expressive = False`。**影响**：使用 expressive presets 的 agent 需改用其他 TTS 控制方式；与仍在 review 的 expressive 相关开放 PR（#6367、#6359）方向冲突，需关注后续取舍。
+
+- **Soniox TTS 语速参数** ([#6339](https://github.com/livekit/agents/pull/6339)，05:29 UTC + 文档 [#6366](https://github.com/livekit/agents/pull/6366))：`TTS.__init__` / `update_options` 新增 `speed`（范围 0.7–1.3），通过 WebSocket config 下发。**影响**：Soniox 用户可直接调节语速，无 breaking change。
+
+- **Gnani 插件文档与 API 清理** ([#6004](https://github.com/livekit/agents/pull/6004)，05:06 UTC)：README 重写、移除 `organization_id`/`user_id` 参数、STT/TTS 实现调整，测试覆盖 +237 行。**影响**：Gnani 集成方需检查是否仍依赖已移除字段。
+
+---
+
+## Watchlist
+
+1. **#6353 破坏性 API 迁移**：`plain_text_content` 删除 + `text_content`/`raw_text_content` 语义对调。升级 1.6.5 前搜索代码库中对旧属性的引用，并在 staging 验证 LLM 上下文、TTS markup 剥离与 telemetry 导出路径。
+
+2. **#6361 生产场景验证**：使用 `EndCallTool` + `delete_room=True` + `IGNORE_ON_ENTER` 的 IVR/外呼 agent，确认问候语回合不再秒挂；该修复逻辑集中在 `agent_activity.py` 的 `on_enter` 工具过滤，变更面较窄但影响通话存活。
+
+3. **Fork 漂移 238 commits + 多项 voice 修复仍 open**：[#6349](https://github.com/livekit/agents/pull/6349)（中断时保留 tool results）、[#6352](https://github.com/livekit/agents/pull/6352)（realtime 响应级重试）、[#6372](https://github.com/livekit/agents/pull/6372)（workflows 纠错指令）截至本周期仍未合入。本 fork 若基于 5 月快照运行，将缺失今日全部 voice 修复与 1.6.5 发布内容。
+
+---
+
+*生成时间：2026-07-10（自动化 cron）*
