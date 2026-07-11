@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间范围
+
+**2026-07-10 00:02 UTC → 2026-07-11 00:02 UTC**（与 cron 触发 `2026-07-11T00:02:23Z` 对齐）
+
+数据来源：`git log upstream/main`（[livekit/agents](https://github.com/livekit/agents)）提交历史与 GitHub PR 元数据。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 242 个提交**（`git rev-list --count origin/main..upstream/main`，较昨日 +4）。
+
+**上游追踪（livekit/agents `main`）**：同期 **4 个 PR 合入**，以插件音频质量、CLI 命名、示例测试稳定性与 ElevenLabs API 对齐为主；**无新版本发布或依赖安全更新**。
+
+---
+
+## 要点摘要
+
+- **Fishaudio TTS 冷启动爆音修复 + 连接池优化** ([#6368](https://github.com/livekit/agents/pull/6368)，2026-07-10 06:30 UTC)：`livekit-plugins-fishaudio` 引入 `ConnectionPool` 复用 `/v1/tts/live` WebSocket（消除每次 utterance ~330ms TLS/WS 握手），并在播放前 **预缓冲前 2 个音频 chunk**（内部常量 `_PREBUFFER_CHUNKS = 2`）以消除首句约 0.5s 处的可闻 click/gap（复现率约 1/5）。**影响**：Fishaudio 用户首句 TTFB 略增（~250ms 等待第二 chunk），但冷启动音质与整体延迟应改善；预缓冲为临时方案，待 inference 侧 chunk pacing 优化后可能降回 1。
+
+- **CLI 开发通道地址参数重命名** ([#6376](https://github.com/livekit/agents/pull/6376)，2026-07-10 12:08 UTC)：`--reload-addr` 重命名为 `--cli-addr`，反映 CLI 协议已超出 hot-reload 范畴；**旧参数 `--reload-addr` 仍保留为兼容别名**，`__main__.py` 中 `cli_addr=args.cli_addr or args.reload_addr` 双路解析。波及 `cli.py`、`proto.py`、`watcher.py` 共 4 文件。**影响**：新版 `lk` CLI 应使用 `--cli-addr`；旧脚本/CI 无需立即修改。
+
+- **Drive-thru 示例测试 flake 修复** ([#6383](https://github.com/livekit/agents/pull/6383)，2026-07-10 18:37 UTC)：在 `examples/drive-thru/database.py` 系统提示中新增约束——客户明确说出数量时直接添加、无需先确认计数——修复 `test_consecutive_order` 在 main 上偶发失败（LLM 对 "two mayonnaise sauces" 过度确认而不调用 `order_regular_item`）。**影响**：仅示例 agent 提示词变更；PR 作者报告该测试本地连续 4 次通过、全 suite 8/8 通过。
+
+- **ElevenLabs STT 参数命名对齐** ([#6378](https://github.com/livekit/agents/pull/6378)，2026-07-10 18:46 UTC)：`elevenlabs.STT` 新增首选参数 `model`，`model_id` 降为 **deprecated alias**（传 `model_id` 会打 deprecation warning；两者同时传时 `model` 优先）。与 TTS 插件及其他 STT 插件命名一致；默认行为与 `scribe_v1` 不变。Companion PR：agents-js#2018、web#5084。**影响**：现有 `model_id=` 调用仍可用但应迁移至 `model=`；配置模板若同时配置 STT/TTS 可减少参数名混淆。
+
+---
+
+## Watchlist
+
+1. **Fishaudio 预缓冲 trade-off** ([#6368](https://github.com/livekit/agents/pull/6368))：首句 TTFB 换稳定性；若 latency-sensitive 场景对首字延迟敏感，需实测是否可接受；关注 inference 侧 chunk pacing 改进后 `_PREBUFFER_CHUNKS` 是否会下调。
+
+2. **ElevenLabs `model_id` 弃用迁移** ([#6378](https://github.com/livekit/agents/pull/6378))：非 breaking 但会在日志中产生 deprecation warning；建议搜索代码库中 `elevenlabs.STT(..., model_id=` 并批量替换为 `model=`，同步更新 agents-js 与文档 PR。
+
+3. **Fork 漂移 242 commits + 多项修复仍 open**：本 fork 仍停留在 5 月快照，缺失 1.6.5 发布（[#6371](https://github.com/livekit/agents/pull/6371)）、text_content 语义翻转（[#6353](https://github.com/livekit/agents/pull/6353)）及今日全部变更。上游开放 PR 含 [#6385](https://github.com/livekit/agents/pull/6385)（OpenAI Responses WS 序列化）、[#6386](https://github.com/livekit/agents/pull/6386)（AMD SIP 检测时机）、[#6372](https://github.com/livekit/agents/pull/6372)（workflows 纠错指令）等，升级前需评估合入顺序。
+
+---
+
+*生成时间：2026-07-11（自动化 cron）*
