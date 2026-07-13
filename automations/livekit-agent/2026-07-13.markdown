@@ -1,0 +1,37 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-07-12 00:00 UTC — 2026-07-13 00:00 UTC**（与每日 cron 触发对齐）
+
+**上游 [livekit/agents](https://github.com/livekit/agents) `main`**：过去 24 小时内 **无新合并 PR**；`main` 仍停留在 2026-07-11 的 [#6385](https://github.com/livekit/agents/pull/6385)（OpenAI Responses WebSocket 序列化修复）。仓库在 7/12 仍有活跃推送（`pushed_at: 2026-07-12T23:29:31Z`），主要来自开放 PR 与 issue 讨论。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：同期 **无新提交**；`main` 仍停留在 2026-05-27，相对上游 **落后约 200 个提交**。
+
+---
+
+## 要点变更
+
+- **上游合并静默日**：GitHub API 与 `git log upstream/main --since="2026-07-12"` 均确认 24 小时内 **0 次合并**；最近一次合并为 [#6385](https://github.com/livekit/agents/pull/6385)（`fix(openai): omit unset fields when serializing Responses WS requests`，2026-07-11 16:10 UTC），修复 Responses API WebSocket 请求中未设置字段被错误序列化的问题。
+
+- **xAI TTS WebSocket 超时问题曝光与修复 PR**（[#6390](https://github.com/livekit/agents/issues/6390)、[#6393](https://github.com/livekit/agents/pull/6393)）：7/12 新 issue 报告 `ConnectionPool` 的 `max_session_duration=3600s` 超过 xAI 服务端约 **2100s** 的 WebSocket deadline，导致长连接被服务端强制断开。同日开放 PR #6393（`closes #6390`）调整 websocket deadline。影响：使用 xAI TTS 连接池的生产语音 agent 可能在 ~35 分钟后出现冷启动爆音或断连。
+
+- **xAI Realtime 中断后上下文不可恢复**（[#6391](https://github.com/livekit/agents/issues/6391)、[#6392](https://github.com/livekit/agents/pull/6392)）：7/12 新 issue 描述中断后 `RemoteChatContext` 与 xAI 服务端 item 列表失步，后续所有 `conversation.item.added` 被丢弃、对话状态不可恢复。PR #6392 提出在 item anchor 缺失时自愈本地上下文。影响：使用 `livekit-plugins-xai` realtime 的语音应用，一次中断即可导致整通对话失效。
+
+- **Realtime 超时错误被吞没**（[#6226](https://github.com/livekit/agents/pull/6226)，7/12 更新）：修复 `wait_if_not_interrupted` 中 `asyncio.gather(return_exceptions=True)` 吞掉 `generate_reply` 超时的 `RealtimeError`（关联 [#6224](https://github.com/livekit/agents/issues/6224)）。影响：超时场景下调用方此前可能无法感知失败，表现为"无响应"而非明确错误。
+
+- **CI 依赖更新待合并**（[#5488](https://github.com/livekit/agents/pull/5488)，7/12 更新）：Renovate 提议升级 GitHub Actions（`actions/cache` v5.0.5→v5.1.0、`setup-uv` v8.0.0→v8.2.0 等）。影响：合并后 CI 行为可能变化，需关注 workflow 兼容性。
+
+- **示例与仿真基建推进**（[#6089](https://github.com/livekit/agents/pull/6089)、[#5523](https://github.com/livekit/agents/pull/5523)，7/12 更新）：frontdesk 示例扩展为端到端仿真 showcase（场景驱动日历、状态评分）；examples revamp 继续清理冗余文件。影响：开发者体验改善，无生产运行时影响。
+
+- **待合并高优先级修复仍在队列**（7/11 起开放，7/12 无新合并）：[#6386](https://github.com/livekit/agents/pull/6386) AMD 在 SIP 接听后才开始检测（修复 [#6187](https://github.com/livekit/agents/issues/6187)）；[#6352](https://github.com/livekit/agents/pull/6352) OpenAI Realtime 在 `insufficient_quota`/`invalid_api_key` 时停止重连循环；[#6387](https://github.com/livekit/agents/pull/6387) inference 在 tool call 开始时 flush TTS preamble；[#6389](https://github.com/livekit/agents/pull/6389) worker 满载计数器。影响：SIP/电话、OpenAI Realtime 生产可靠性、可观测性均依赖这些 PR 尽快合并。
+
+---
+
+## Watchlist
+
+1. **xAI 插件可靠性风险集中爆发**：7/12 同日出现 TTS 长连接超时（#6390）与 Realtime 中断后上下文级联丢失（#6391）两个生产级 issue，修复 PR #6393/#6392 尚未合并。使用 `livekit-plugins-xai` 的部署应监控连接时长与中断恢复行为，升级前在预发环境验证。
+
+2. **上游 24h 无合并但修复队列积压**：AMD（#6386）、OpenAI Realtime 致命错误重连（#6352）、tool call TTS flush（#6387）等修复已开放数日未合并；若生产遇到相关问题，需关注合并节奏或考虑临时 cherry-pick。
+
+3. **Fork 严重漂移（~200 commits）**：本仓库 `main` 自 5/27 未同步上游，缺失 1.6.5 发布（#6371）、FishAudio 冷启动修复（#6368）、OpenAI Responses 序列化修复（#6385）等大量变更。长期不合并将增加 rebase 成本与生产版本不确定性。
