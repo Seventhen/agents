@@ -1,0 +1,33 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-13 00:02 UTC → 2026-07-14 00:02 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 8
+
+---
+
+## 关键变更
+
+- **Voice 核心：打断时保留已完成 tool 结果（[#6349](https://github.com/livekit/agents/pull/6349)）** — 修复用户打断语音时 `FunctionCall`/`FunctionCallOutput` 被静默丢弃的问题，避免 LLM 重复调用非幂等工具（预订、支付等）。改动集中在 `agent_activity.py`，新增 5 个回归测试（`test_tool_results_preserved_on_interruption.py`）。
+
+- **AssemblyAI U3-Pro：停止强制 `continuous_partials=true`（[#6401](https://github.com/livekit/agents/pull/6401)）** — 插件此前覆盖服务端默认值，在启用 `speaker_labels` 时会破坏说话人切换时的 turn 切分。现改为不发送该参数，由 AssemblyAI 服务端默认行为决定；用户显式传值不受影响。
+
+- **Soniox STT：新增 endpoint 延迟调节参数（[#6400](https://github.com/livekit/agents/pull/6400)）** — 暴露 Soniox v5 的 `endpoint_latency_adjustment_level`（0–3），支持在 turn 检测灵敏度与延迟之间权衡；未设置时保持服务端默认行为，附带校验与 WebSocket 序列化测试。
+
+- **xAI TTS：WebSocket 连接池超时对齐（[#6393](https://github.com/livekit/agents/pull/6393)，关闭 [#6390](https://github.com/livekit/agents/issues/6390)）** — `max_session_duration` 从 3600s 降至 1800s，避免连接在 xAI 服务端 ~2100s 截止期限后仍被复用导致合成失败。影响长会话（>35 分钟）场景，生产环境约 3% 会话、33% 语音时长曾受影响。
+
+- **Krisp Viva：LiveKit Cloud 认证集成（[#5914](https://github.com/livekit/agents/pull/5914)）** — 新增 `auth.py` 与 `_krisp.py`，云用户可简化噪声消除配置（无需手动管理 API key）；涉及 krisp 插件较大重构（+367 行核心逻辑，删除旧 `krisp_instance.py`）。
+
+- **ElevenLabs：失败请求记录 trace ID（[#6396](https://github.com/livekit/agents/pull/6396)，关闭 [#6377](https://github.com/livekit/agents/issues/6377)）** — STT/TTS 失败时日志输出 ElevenLabs trace ID，便于与供应商联合排查；纯可观测性改动，无行为变更。
+
+- **示例与文档整理** — [#5523](https://github.com/livekit/agents/pull/5523) 清理冗余示例文件；[#6089](https://github.com/livekit/agents/pull/6089) 新增 frontdesk 端到端仿真示例（含动态 tool mock）。
+
+---
+
+## Watchlist
+
+1. **xAI Realtime 打断后上下文失步（[#6391](https://github.com/livekit/agents/issues/6391)，仍 OPEN）** — TTS 超时问题已通过 #6393 缓解，但 Realtime 路径上打断导致本地 chat context 与服务器不同步、后续消息被丢弃的问题尚未修复，长会话 Realtime 用户需关注。
+
+2. **AssemblyAI `min_turn_silence` 默认值** — #6401 明确标注未处理：启用 `speaker_labels` 时插件仍强制 `min_turn_silence=100ms`，覆盖服务端针对 diarization 调优的 640/768ms 值，可能影响多说话人场景的 turn 检测质量。
+
+3. **待合并高风险 PR + Fork 漂移** — 队列中有 OpenAI WebSocket model 参数修复（[#6403](https://github.com/livekit/agents/pull/6403)–[#6405](https://github.com/livekit/agents/pull/6405)）、voice 音频/转录错位（[#6404](https://github.com/livekit/agents/pull/6404)）、安全依赖更新 `json-repair`（[#6413](https://github.com/livekit/agents/pull/6413)）；本 fork（`Seventhen/agents`）落后 upstream **252 commits**，需定期同步以避免遗漏上述修复。
