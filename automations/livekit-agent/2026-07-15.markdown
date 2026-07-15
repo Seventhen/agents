@@ -1,0 +1,35 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-14 00:00 UTC → 2026-07-15 00:01 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 7
+
+---
+
+## 关键变更
+
+- **Google LLM：内置工具与函数工具混用（[#6416](https://github.com/livekit/agents/pull/6416) + [#6426](https://github.com/livekit/agents/pull/6426)）** — 同日先合入混用支持，再跟进修正：Vertex AI 不支持 built-in + function 工具并存（会丢弃 search 工具），现仅在 **Gemini 3 Developer API** 路径启用混用，Vertex 回退为单类型并打 warning；同时将 `tool_config` 构建从 `_run()` 前移到 `chat()`，消除重试时共享状态被 mutate 的风险。依赖 `google-genai` 最低版本升至 **1.68**（`uv.lock` 已更新）；新增 21 项 Google LLM 请求捕获测试。
+
+- **OpenAI Realtime：终止配额/密钥类致命错误的无限重连（[#6352](https://github.com/livekit/agents/pull/6352)，关联生产故障 [#6205](https://github.com/livekit/agents/issues/6205)）** — 此前 `insufficient_quota`、`invalid_api_key` 等错误被标为 `recoverable=True`，导致约每 300ms 重连循环、用户侧长时间无声。现将这些 fatal code 标为 `recoverable=False`、停止重连并立即失败 pending `generate_reply()`（不再等满 10s 超时），使 `RealtimeModelFallbackAdapter` 可正常切换备用模型。+8 单元测试；PR 注明后续还有两个 follow-up PR 计划（pending reply 可观测性、`update_chat_ctx` 超时处理）。
+
+- **OpenAI WebSocket：URL 携带 model 参数（[#6403](https://github.com/livekit/agents/pull/6403)）** — Realtime STT 与 Responses API 的 WebSocket upgrade URL 现包含所选 model，同时保留既有 query 参数。新增 `test_plugin_openai_websocket_urls.py`（+113 行）做 hermetic 回归；昨日 Watchlist 中标注的待合并项已落地。
+
+- **核心框架：Instructions 模板双重渲染修复（[#6414](https://github.com/livekit/agents/pull/6414)，关闭 [#6407](https://github.com/livekit/agents/issues/6407)）** — `Instructions.resolve_template()` 在 `render(modality=...)` 下会将完整模板输出两次（`common` + 已渲染的 modality 变体），导致 `GetEmailTask` 等 workflow 每轮 system prompt 约翻倍（~2400 字符 vs ~1650）。修复 `chat_context.py` 中的组合逻辑；+49 行 `test_chat_ctx.py` 回归。自 1.6.5（#6116 expressive mode）引入。
+
+- **FishAudio TTS：移除启动预缓冲（[#6423](https://github.com/livekit/agents/pull/6423)）** — Fish 服务端已改善首包 pacing（chunk-2 延迟从 ~200ms 降至 ~60ms，headroom ~400ms），预缓冲不再必要；删除 35 行预缓冲逻辑，保留 WebSocket 连接池/预热，首包即可播放以降低 TTFB。经 live WebRTC 验证无爆音。
+
+- **xAI Inference TTS：新增 speed 参数（[#6394](https://github.com/livekit/agents/pull/6394)）** — `inference/tts.py` 暴露语速调节，+1 行透传；无其他行为变更。
+
+---
+
+## Watchlist
+
+1. **Google 混用工具 Vertex 回退行为** — #6426 在 Vertex 上混用 built-in + function 工具时会静默降级为单类型；使用 Vertex + Google Search 等内置工具且同时挂 function tools 的 agent 升级后需验证工具调用是否符合预期（Dev API 路径不受影响）。
+
+2. **OpenAI Realtime #6352 后续跟进** — PR 明确 scoped out 了框架级重连状态机与自动 `generate_reply` 重试；仍有两个计划中的 follow-up（pending reply 通过 `SpeechHandle.exception()` 可观测、`update_chat_ctx` 超时优雅处理）。生产环境使用 OpenAI Realtime + fallback adapter 的用户升级后应验证配额耗尽场景的错误传播与模型切换。
+
+3. **Fork 漂移扩大至 259 commits**（较昨日 +7）— 本 fork（`Seventhen/agents` `main`）仍停在 2026-05-27 的 [#5857](https://github.com/livekit/agents/pull/5857)；今日合入的 Instructions 双重渲染修复、OpenAI fatal error 处理与 Google 混用工具修正均未同步。另 [#6391](https://github.com/livekit/agents/issues/6391)（xAI Realtime 打断后上下文失步）仍 OPEN。
+
+---
+
+*生成时间：2026-07-15（自动化 cron）*
