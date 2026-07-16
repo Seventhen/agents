@@ -1,0 +1,31 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-15 00:00 UTC → 2026-07-16 00:00 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 1
+
+---
+
+## 关键变更
+
+- **Google LLM：过滤 Gemini 思考摘要，防止 TTS 朗读内部推理（[#6428](https://github.com/livekit/agents/pull/6428)）** — 启用 `include_thoughts` 时，Gemini 会将推理过程以 `part.thought=True` 的文本 part 流式返回；此前这些 part 会进入 `ChoiceDelta.content`，导致语音 agent 的 TTS 可能朗读模型的内部思考。现于 `llm.py` 的 `_parse_part()` 对 `part.thought` 直接返回 `None`，与 Realtime API 路径已有的 bypass 逻辑（`realtime_api.py` L1192）对齐。
+
+- **Google LLM：修正仅含思考 part 时的重试判定** — `response_generated` 标志从「遍历所有 part 即置位」改为「仅在实际产出 `ChatChunk` 时置位」。避免 thought-only 回合被误判为成功响应而跳过后续 retry，属于与 #6428 同 PR 的可靠性修复。
+
+- **测试覆盖：新增 thought part 回归** — `tests/test_plugin_google_llm.py` 新增 `test_thought_summary_part_returns_none`，验证带 `thought=True` 的 part 不产生 `ChatChunk`（+11 行）。
+
+- **变更范围极小、无依赖/安全更新** — 本窗口仅触及 `livekit-plugins-google/llm.py`（+11/-1）与对应测试（+11）；无 `uv.lock`、CI 或安全相关合入。
+
+---
+
+## Watchlist
+
+1. **思考摘要尚未作为独立 ChatItem 字段暴露** — PR #6428 body 标注 `todo: expose in separate field in chatitem ?`，维护者回复将另开 PR 以 attribute 形式暴露；当前为纯丢弃策略，需要 reasoning 可见性的 agent 需等待后续 PR。
+
+2. **Fork 漂移扩大至 260 commits** — 本 fork（`Seventhen/agents` `main`）仍停在 2026-05-27 的 [#5857](https://github.com/livekit/agents/pull/5857)；今日合入的 Google thought 过滤与重试修正均未同步。昨日 Watchlist 中的 [#6391](https://github.com/livekit/agents/issues/6391)（xAI Realtime 打断后上下文失步）仍 OPEN。
+
+3. **上游活动偏低** — 24h 内仅 1 次合入；Soniox STT 相关 PR [#6432](https://github.com/livekit/agents/pull/6432)/[#6433](https://github.com/livekit/agents/pull/6433)（sentence-buffer TTS input、idle/age stream rotation）已关闭但未 merge，可关注后续是否重新提交。
+
+---
+
+*生成时间：2026-07-16（自动化 cron）*
