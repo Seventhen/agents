@@ -1,0 +1,37 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-17 00:00 UTC → 2026-07-18 00:00 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 19
+
+---
+
+## 关键变更
+
+- **Voice/STT 韧性集中加固（[#6418](https://github.com/livekit/agents/pull/6418)、[#6467](https://github.com/livekit/agents/pull/6467)、[#6429](https://github.com/livekit/agents/pull/6429)）** — 本窗口最大主题。`agent_session.py` / `audio_recognition.py` 新增 STT 流在不可恢复错误后的自动恢复逻辑（+309 行测试）；核心 `inference/stt.py` 及 AssemblyAI、Baseten、ElevenLabs、Gladia、OpenAI 等 6+ 插件统一将 mid-send socket drop 提升为可重试的 `APIConnectionError`；Deepgram STT/STT v2 在发送侧断连时改为重连而非崩溃 session。直接影响长会话语音 agent 的稳定性。
+
+- **运行时模型热替换（[#6440](https://github.com/livekit/agents/pull/6440)）** — `Agent.update_models()` 允许在会话中动态切换 STT/VAD/LLM/TTS，涉及 `agent.py`、`agent_activity.py`、`audio_recognition.py`、`keyterm_detection.py`（+394 行，含 241 行新测试）。为 A/B 测试、故障降级和成本优化提供新能力。
+
+- **Expressive mode 纳入 `update_options`（[#6367](https://github.com/livekit/agents/pull/6367)）** — 表情/表现力模式可通过 `update_options` 在运行时切换，`generation.py` 新增 58 行逻辑，`test_expressive_toggle.py` 扩展至 122 行。与 #6469（xAI TTS `optimize_streaming_latency`）同属表现力/延迟调优方向。
+
+- **MCP 工具集能力扩展（[#5694](https://github.com/livekit/agents/pull/5694)）** — `MCPToolset` 支持 per-tool options 与 progress update 回调，`llm/mcp.py` +183 行，新增 `test_async_mcp.py`（183 行）。MCP agent 可更细粒度控制工具行为并向上游报告进度。
+
+- **AssemblyAI STT 功能扩展（[#6443](https://github.com/livekit/agents/pull/6443)）** — 新增 `language_codes` steering 参数，默认启用 `agent_context_carryover`；`stt.py` +181 行，测试 +531 行。注意开放 PR [#6466](https://github.com/livekit/agents/pull/6466) 仍在为 inference 路径补充 `agent_context_carryover` 支持。
+
+- **多 TTS 插件改进** — Soniox（[#6434](https://github.com/livekit/agents/pull/6434)）实现 sentence-buffer TTS input 与 idle/age stream rotation（+389 行，含 173 行新测试，昨日 Watchlist 项已合入）；SmallestAI（[#6363](https://github.com/livekit/agents/pull/6363)）迁移至 Waves 连续 WebSocket 流式协议；FishAudio（[#6456](https://github.com/livekit/agents/pull/6456)）暴露 temperature/top_p/bitrate 参数。
+
+- **安全与依赖更新** — Renovate 合入 3 项安全补丁：`json-repair` v0.60.1（[#6413](https://github.com/livekit/agents/pull/6413)）、`nltk` v3.10.0（[#6458](https://github.com/livekit/agents/pull/6458)）、`mcp` v1.28.1（[#6457](https://github.com/livekit/agents/pull/6457)）。AWS 插件（[#6438](https://github.com/livekit/agents/pull/6438)）改为直接依赖 `aiobotocore` 而非 `aioboto3`，减少间接依赖链。
+
+---
+
+## Watchlist
+
+1. **Voice 打断/上下文修复仍未合入** — [#6450](https://github.com/livekit/agents/pull/6450)（interrupt 后清理未播放 realtime 消息）、[#6451](https://github.com/livekit/agents/pull/6451)（force-interrupt 过时 reply）、[#6454](https://github.com/livekit/agents/pull/6454)（OpenAI Realtime 输出前失败重试）均仍为 OPEN。今日 STT 韧性修复与这些打断路径修复尚未联动，长会话 interrupt 场景仍有回归风险。
+
+2. **`update_models()` 运行时切换的 rollout 风险** — #6440 触及 agent 核心生命周期（STT/VAD/LLM/TTS 四模型同步切换），虽已有 241 行测试，但生产环境中模型切换时的 in-flight 音频/turn 状态需重点验证。
+
+3. **Fork 漂移扩大至 279 commits** — 本 fork（`Seventhen/agents` `main`）未同步今日 19 次合入；PII telemetry 标注（[#6356](https://github.com/livekit/agents/pull/6356)）与 OTel span context 修复（[#6453](https://github.com/livekit/agents/pull/6453)）仍为 OPEN，需持续关注。
+
+---
+
+*生成时间：2026-07-18（自动化 cron）*
