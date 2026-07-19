@@ -1,0 +1,33 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-18 00:01 UTC → 2026-07-19 00:01 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 6
+
+---
+
+## 关键变更
+
+- **STT 上下文 API 重构（[#6475](https://github.com/livekit/agents/pull/6475)）** — `AgentSession` 将 `keyterms_options` 重命名为 `stt_context_options`（`KeytermsOptions` → `STTContextOptions`），新增 `forward_chat_context`（默认 `True`），由 session 统一决定是否将对话轮次转发给支持 `chat_context` 能力的 STT（如 AssemblyAI U3 Pro）。旧参数仍可用但标记为 v2.0 废弃；`basic_agent.py` 示例已更新。新增 `tests/test_stt_context.py`、`tests/test_inference_stt_context.py` 等测试覆盖。
+
+- **AssemblyAI `agent_context_carryover` 行为调整（[#6466](https://github.com/livekit/agents/pull/6466)、[#6471](https://github.com/livekit/agents/pull/6471)）** — inference 与 plugin 路径均新增 `agent_context_carryover` 支持，但 **默认改为 opt-in（关闭）**，不再在 U3 Pro 家族上默认开启。`agent_context` 字符上限从 1500 提升至 1750；新增 `previous_context_n_turns` 选项。依赖此前默认 carryover 行为的 agent 需显式传 `agent_context_carryover=True` 或启用 `stt_context_options.forward_chat_context`。
+
+- **用户 away 状态修复（[#6478](https://github.com/livekit/agents/pull/6478)，AGT-3149）** — `agent_session.py` 在收到 final STT transcript 时，除将 `away` 重置为 `listening` 外，还会在 `listening` 且 agent 也在 `listening` 时刷新 away 计时器。修复 VAD 漏检语音但 STT 仍检测到活动、导致用户被误判为 away 的问题。
+
+- **livekit-agents@1.6.6 发布（[#6476](https://github.com/livekit/agents/pull/6476)）** — 核心包及全部 50+ 插件版本号同步升至 1.6.6（`1.6.5` → `1.6.6`），打包今日 STT 上下文 API 变更与 away 修复。
+
+- **Gnani 插件更新（[#6468](https://github.com/livekit/agents/pull/6468)）** — 更新 TTS 语音/模型列表、STT 采样率支持，新增 `use_streaming` 开关；README 重写为 `AgentSession` 接线示例（WebSocket STT/TTS、16 kHz 音频 I/O）。涉及 `models.py`、`stt.py`、`tts.py` 及对应测试。
+
+---
+
+## Watchlist
+
+1. **`stt_context_options` 迁移与 AssemblyAI carryover 默认关闭** — 两处均为行为变更：`keyterms_options` 将在 v2.0 移除；AssemblyAI U3 Pro 的 `agent_context_carryover` 从默认开启变为 opt-in。升级 1.6.6 后需检查依赖隐式 carryover 或旧参数名的 agent，并验证 `forward_chat_context` 是否符合预期。
+
+2. **Voice 打断/重连修复仍未合入** — [#6450](https://github.com/livekit/agents/pull/6450)（interrupt 后清理未播放 realtime 消息）、[#6451](https://github.com/livekit/agents/pull/6451)（force-interrupt 过时 reply）、[#6454](https://github.com/livekit/agents/pull/6454)（OpenAI Realtime 输出前失败重试）仍为 OPEN；[#6474](https://github.com/livekit/agents/pull/6474)（剩余 STT 插件 send-side socket drop 重连）亦未合入。长会话 interrupt 与 STT 断连场景仍有已知风险。
+
+3. **Fork 漂移扩大至 285 commits** — 本 fork（`Seventhen/agents` `main`）未同步今日 6 次合入；OTel span context 修复（[#6453](https://github.com/livekit/agents/pull/6453)）与 PII telemetry 标注（[#6356](https://github.com/livekit/agents/pull/6356)）仍为 OPEN。开放 PR [#6477](https://github.com/livekit/agents/pull/6477)（RNNoise 自托管降噪插件）于今日晚间提交，值得关注。
+
+---
+
+*生成时间：2026-07-19（自动化 cron）*
