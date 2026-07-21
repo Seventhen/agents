@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+**Date range covered:** 2026-07-20 00:02 UTC → 2026-07-21 00:02 UTC
+
+**仓库：** [livekit/agents](https://github.com/livekit/agents)（upstream/main）
+
+---
+
+## 关键变更
+
+- **STT 多说话人：主说话人不再被误清空** — [#6460](https://github.com/livekit/agents/pull/6460) 修复 `multi_speaker_adapter` 在收到无 `speaker_id` 的最终转写时错误清空 `_primary_speaker` 的问题；新增 `tests/test_multi_speaker_primary_speaker.py`（+88 行测试）。影响：多说话人场景下主说话人跟踪更稳定，减少误切换。
+
+- **动态端点检测：`max_delay` 改为固定上限** — [#6265](https://github.com/livekit/agents/pull/6265) 修正 `DynamicEndpointing` 从用户停顿中学习 `max_delay` 的逻辑；`max_delay` 现为固定天花板，仅用于钳制学习到的 `min_delay`。影响：端点检测时序更可预期，避免 `max_delay` 在会话中被意外压低。
+
+- **Gemma 推理标记不再泄漏到用户可见输出** — [#6398](https://github.com/livekit/agents/pull/6398) 增强 `strip_thinking_tokens`（`llm/utils.py`、`inference/llm.py`），处理 Gemma channel-thought 标记及跨 chunk 分片；修复 [#6375](https://github.com/livekit/agents/issues/6375)。影响：TTS、转写与聊天历史中不再出现隐藏推理内容。
+
+- **Avatar 生态：新 Spatius 插件 + 清理容错** — [#5821](https://github.com/livekit/agents/pull/5821) 新增 `livekit-plugins-spatius`（+665 行，含 `avatar.py` 与 workspace 注册）；[#6486](https://github.com/livekit/agents/pull/6486) 在 avatar 已提前离房时跳过 removal，避免清理阶段异常。影响：多一个第三方 avatar 提供商；会话结束清理更稳健。
+
+- **Drive-thru 示例：消除 CI 偶发失败** — [#6463](https://github.com/livekit/agents/pull/6463) 在 `examples/drive-thru/database.py` 对未声明数量的商品默认数量为 1，避免模型反复确认数量导致 `test_consecutive_order` 在 main 上连续两次 flake。影响：仅示例/eval 行为，不影响核心 SDK。
+
+- **本窗口无安全或依赖变更** — 6 个合并 commit 均未触及 `uv.lock` 安全补丁或 Renovate 依赖 PR；[#5488](https://github.com/livekit/agents/pull/5488)/[#5489](https://github.com/livekit/agents/pull/5489) 仍 OPEN。
+
+---
+
+## Watchlist
+
+1. **中断 / Realtime 修复栈仍未合入** — [#6488](https://github.com/livekit/agents/pull/6488)（adaptive interruption）、[#6480](https://github.com/livekit/agents/pull/6480)（`tool_reply_after_audio` 防重复语音）、[#6483](https://github.com/livekit/agents/pull/6483)（gpt-5.4 工具调用格式泄漏）等仍 OPEN；voice 打断与 realtime 回复可靠性风险需持续关注。
+
+2. **Fork 落后 upstream 291 commits** — `origin/main` 仍未同步近期 1.6.x 能力与本周 6 个上游修复；若生产依赖 Spatius、Gemma 过滤或端点检测行为，需计划 rebase/merge。
+
+3. **LLM 预热与 RNNoise 待审** — [#6484](https://github.com/livekit/agents/pull/6484)（LLM prewarm 降冷启动延迟）与 [#6477](https://github.com/livekit/agents/pull/6477)（自托管 RNNoise 降噪插件）均 OPEN；合并后将分别影响首包延迟与本地音频处理依赖体积。
