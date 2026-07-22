@@ -1,0 +1,29 @@
+# LiveKit Agents 工程日报
+
+**Date range covered:** 2026-07-21 00:01 UTC → 2026-07-22 00:01 UTC
+
+**仓库：** [livekit/agents](https://github.com/livekit/agents)（upstream/main）
+
+---
+
+## 关键变更
+
+- **AMD 默认等待端点检测 backstop 再结算** — [#6496](https://github.com/livekit/agents/pull/6496) 将 `wait_until_finished` 默认值从 `False` 改为 `True`，并新增 `max_endpointing_delay` 配置项；检测在检测到语音后会等待 post-speech 静音、会话 end-of-turn 信号或 endpointing backstop 超时才发出预测。影响：外呼语音信箱等场景下 AMD 分类更不易过早触发；依赖旧默认行为的集成需显式设 `wait_until_finished=False`。新增 `tests/test_amd_classifier.py`（+234 行）。
+
+- **可观测性：为 simulation / redaction 会话打标** — [#6497](https://github.com/livekit/agents/pull/6497) 在 `JobContext` 与 `telemetry/traces.py` 中为 simulation 会话（`lk.simulation.enabled`）和 PII redaction 会话（`lk.redaction.enabled`）注入 OTEL metadata；新增 `recording_enabled()` 辅助函数统一判断录音选项。影响：Cloud 侧可按标签过滤/分析模拟与脱敏会话；`tests/test_recording.py` 大幅扩充（+121 行）。
+
+- **Remote session 工具调用 proto 补全函数名** — [#6491](https://github.com/livekit/agents/pull/6491) 在 `remote_session.py` 的 `FunctionCallOutput` proto 序列化中补充 `name` 字段。影响：跨进程/远程 agent 会话中工具调用输出信息更完整，便于调试与对账。
+
+- **文档示例切换默认 LLM 为 Gemma** — [#6502](https://github.com/livekit/agents/pull/6502) 将根 `README.md` 与 `examples/` 下示例的默认 `inference.LLM` 从 `openai/gpt-4.1-mini` 改为 `google/gemma-4-31b-it`（LiveKit 托管低延迟 Gemma）。影响：仅文档/示例，不改变 SDK 默认行为。
+
+- **依赖锁文件更新（#6497 附带）** — `uv.lock` 中 `aiobotocore` 2.25.1 → 3.8.0、`boto3` 1.40.61 → 1.43.46，并移除 `aioboto3` 条目。影响：间接依赖升级，建议关注使用 AWS 相关插件的集成测试。
+
+---
+
+## Watchlist
+
+1. **AMD 默认行为变更的回归风险** — [#6496](https://github.com/livekit/agents/pull/6496) 改变了 `wait_until_finished` 默认值；持续音频无 speech-end 时检测可能超出原 `timeout` 硬上限。使用 AMD 的外呼流程应验证新默认是否符合预期，必要时显式覆盖。
+
+2. **中断 / Realtime 修复栈仍未合入** — [#6488](https://github.com/livekit/agents/pull/6488)（adaptive interruption，昨日仍有更新）、[#6480](https://github.com/livekit/agents/pull/6480)（`tool_reply_after_audio` 防重复语音）、[#6483](https://github.com/livekit/agents/pull/6483)（gpt-5.4 工具调用格式泄漏）仍 OPEN；voice 打断与 realtime 回复可靠性风险持续。
+
+3. **Fork 落后 upstream 295 commits** — `origin/main` 未同步本窗口 4 个上游修复及近期能力；同时关注今日活跃 OPEN PR：[#6495](https://github.com/livekit/agents/pull/6495)（auto-disable realtime server-side turn detection）、[#6499](https://github.com/livekit/agents/pull/6499)（`user_away_timeout` 忽略无转写噪声）、[#6484](https://github.com/livekit/agents/pull/6484)（LLM prewarm）合并后的行为变化。
