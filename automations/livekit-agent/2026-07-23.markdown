@@ -1,0 +1,27 @@
+# LiveKit Agents 工程日报
+
+**Date range covered:** 2026-07-22 00:01 UTC → 2026-07-23 00:02 UTC
+
+**仓库：** [livekit/agents](https://github.com/livekit/agents)（upstream/main）
+
+---
+
+## 关键变更
+
+- **Realtime 回合在 chat-ctx 推送超时后不再静默丢失** — [#6445](https://github.com/livekit/agents/pull/6445) 修复生产事故：在 realtime 会话中调用 `session.generate_reply(user_input=...)` 时，`update_chat_ctx` 若因 OpenAI 插件 5s ack 超时而抛出 `RealtimeError`，原先未捕获异常会导致 turn task 崩溃、用户听到沉默。修复将推送视为 best-effort：`RealtimeError` 仅记录 warning 并继续 `generate_reply`；其他异常则通过 `SpeechHandle.exception()` 可观测地标记失败。新增 `tests/test_realtime_reply_chat_ctx.py`（+126 行）。影响：OpenAI realtime 集成在 ack 超时场景下不再无故丢回合。
+
+- **Realtime 助手消息暴露 provider request ID** — [#6501](https://github.com/livekit/agents/pull/6501) 在 `ChatMessage.metrics` 上新增 `provider_request_ids` 字段，从 `GenerationCreatedEvent.response_id` 传播 xAI 等 realtime provider 的响应 ID，命名对齐现有 `lk.provider_request_ids` tracing 约定。Closes [#6333](https://github.com/livekit/agents/issues/6333)。新增 `tests/test_realtime_message_metrics.py`（+63 行）。影响：无需订阅已弃用的 `metrics_collected` 事件即可与 provider 控制台/日志关联。
+
+- **Deepgram 新增粤语（香港）语言码** — [#6507](https://github.com/livekit/agents/pull/6507) 在 `DeepgramLanguages` 类型中加入 `zh-HK`（`livekit-plugins-deepgram/.../models.py`，+1 行）。影响：使用 Deepgram STT 的香港粤语场景可直接指定该语言码。
+
+- **Gnani 插件作者元数据更新** — [#6489](https://github.com/livekit/agents/pull/6489) 更新 `livekit-plugins-gnani/pyproject.toml` 中的 authors 字段。影响：仅包元数据，无运行时行为变更。
+
+---
+
+## Watchlist
+
+1. **#6445 修复范围刻意有限** — PR 明确 out of scope：不重试 `update_chat_ctx` 推送、不调整插件 5s 超时；其他两处 `update_chat_ctx` 调用点（interrupted-sync、tool-output）已有独立 `RealtimeError` 处理。若 ack 超时频繁，仍可能出现上下文未完全确认但继续生成回复的边缘情况，需结合 provider 日志观察。
+
+2. **中断 / Realtime 修复栈仍未合入** — [#6488](https://github.com/livekit/agents/pull/6488)（adaptive interruption，昨日仍有更新）、[#6480](https://github.com/livekit/agents/pull/6480)（`tool_reply_after_audio` 防重复语音）、[#6483](https://github.com/livekit/agents/pull/6483)（gpt-5.4 工具调用格式泄漏）仍 OPEN；voice 打断与 realtime 回复可靠性风险持续。
+
+3. **Fork 落后 upstream 299 commits，活跃 OPEN PR 密集** — 本窗口无安全/依赖类提交。同时关注今日高活跃 PR：[#6517](https://github.com/livekit/agents/pull/6517)/[#6518](https://github.com/livekit/agents/pull/6518)（Background Sessions）、[#6514](https://github.com/livekit/agents/pull/6514)/[#6515](https://github.com/livekit/agents/pull/6515)（OpenAI Responses WebSocket 陈旧连接）、[#6516](https://github.com/livekit/agents/pull/6516)（turn flush 后跳过迟到的 STT final）合并后的行为变化。
