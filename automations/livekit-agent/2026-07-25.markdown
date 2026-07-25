@@ -1,0 +1,33 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-24 00:02 UTC → 2026-07-25 00:02 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 10
+
+---
+
+## 关键变更
+
+- **Speechify TTS 流式重写 + 词级时间戳（[#6327](https://github.com/livekit/agents/pull/6327)、[#6542](https://github.com/livekit/agents/pull/6542)）** — 插件从非流式 `aiohttp` 实现迁移至官方 `speechify-api` SDK，启用 `streaming=True` 与 `aligned_transcript=True`；按句子分块调用 `/audio/speech` 以获取词级 speech marks。同日跟进修复 [#6542](https://github.com/livekit/agents/pull/6542) 恢复 `Speechify-Caller` 归因头，并在 `aclose()` 中关闭自建的 `httpx.AsyncClient`（#6327 合入时遗漏）。影响：Speechify 用户获得近实时首包音频与对齐转录；需关注资源生命周期是否正确。
+
+- **OpenAI Responses WebSocket 连接池修复（[#6523](https://github.com/livekit/agents/pull/6523)，关闭 [#6513](https://github.com/livekit/agents/issues/6513)）** — 空闲 WebSocket 被服务端/NAT 关闭后 `ws.closed` 仍为 `False`，导致复用时 `send_str()` 失败并触发完整 LLM 重试（每次数秒延迟）。修复：复用连接发送失败时丢弃并重试下一条，新增心跳保活；新增 111 行测试（`test_plugin_openai_responses.py`）。影响：使用 Responses WebSocket 传输的语音 agent 首 token 延迟显著改善。
+
+- **LLM 连接预热（[#6484](https://github.com/livekit/agents/pull/6484)）** — `AgentSession` 启动时预热 LLM 连接（DNS + TLS 握手），跳过首条请求的建连开销。改动覆盖核心 `llm.py` 及 OpenAI、Anthropic、Google、Mistral 插件。影响：会话冷启动到首条 LLM 响应的延迟降低；行为变更较小但覆盖多 provider。
+
+- **Telemetry 三项改进** — [#6539](https://github.com/livekit/agents/pull/6539) 将 `agent_name` 写入 OTLP resource attribute，支持 Cloud agent insights 按 agent 归因指标；[#6167](https://github.com/livekit/agents/pull/6167) 项目禁用 OTEL 上传时抑制重复错误日志（新增 `test_telemetry_recording_disabled.py`，+164 行）；[#6541](https://github.com/livekit/agents/pull/6541) 将 `livekit-protocol` 下限从 `>=1.1.19` 提升至 `>=1.1.21`，修复 `MetricsRecordingHeader.simulated` 字段缺失导致 session report 上传崩溃（#6497 引入的回归）。
+
+- **AWS Polly TTS 静默修复（[#6540](https://github.com/livekit/agents/pull/6540)，关闭 [#6538](https://github.com/livekit/agents/issues/6538)）** — `aiobotocore>=3.8.0` 移除 `AioStreamingBody.content` 代理后，Polly 读取循环抛出 `AttributeError` 导致完全无声。修复为直接迭代 `resp.iter_chunks()`。影响：使用 AWS Polly 且依赖较新 aiobotocore 的用户恢复 TTS 输出；**PR 注明无自动化测试**（需 live AWS creds）。
+
+- **xAI TTS 新音色（[#6543](https://github.com/livekit/agents/pull/6543)）** — 扩展 `types.py` 中可用 voice 列表，voice 名称现支持大小写不敏感匹配。
+
+- **Spatius SDK 升级（[#6536](https://github.com/livekit/agents/pull/6536)）** — 锁定 `spatius==1.0.4`，改进 ogg_opus 编码以降低传输延迟与带宽；同时将 `livekit-agents` 依赖对齐至 `>=1.6.6`。
+
+---
+
+## Watchlist
+
+1. **`livekit-protocol` 版本地板提升（[#6541](https://github.com/livekit/agents/pull/6541)）** — 未锁定依赖的安装若仍解析到 1.1.19/1.1.20，session report 上传会在 `simulated` 字段处崩溃，进而导致 simulation summarizer 404 循环。部署侧需确认 `livekit-protocol>=1.1.21`。
+
+2. **AWS Polly 无回归测试覆盖** — [#6540](https://github.com/livekit/agents/pull/6540) 为单行修复且明确未添加测试（缺少 aws-tts mock harness）。`aiobotocore` 后续版本若再变更 `StreamingBody` API，存在再次静默失败的风险。
+
+3. **Fork 持续落后 upstream 317 commits** — 本仓库 `origin/main` 未同步今日 10 条 upstream 合入（含 Speechify 重写、OpenAI WS 修复、LLM prewarm 等）。建议计划 bulk sync，避免自动化摘要与实际 fork 代码状态脱节。
