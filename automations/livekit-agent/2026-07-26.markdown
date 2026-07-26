@@ -1,0 +1,31 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-25 00:00 UTC → 2026-07-26 00:01 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 1
+
+---
+
+## 关键变更
+
+- **livekit-agents@1.6.7 发布至 PyPI（[#6532](https://github.com/livekit/agents/pull/6532)，2026-07-25 02:02 UTC）** — 本窗口内唯一合入的变更；将自 1.6.6 以来累计 33 项功能/修复打包发布。影响：所有使用 PyPI 安装的用户可通过 `pip install -U livekit-agents` 获取下方 bundled 变更。
+
+- **语音与 TTS 生态扩展（1.6.7 内含）** — Speechify 流式 TTS 重写与词级时间戳（[#6327](https://github.com/livekit/agents/pull/6327)、[#6542](https://github.com/livekit/agents/pull/6542)）；SLNG 插件围绕 Unmute Bridge v2 重写（[#6442](https://github.com/livekit/agents/pull/6442)）；Fish Audio TTS 接入 inference 网关（[#6529](https://github.com/livekit/agents/pull/6529)、[#6520](https://github.com/livekit/agents/pull/6520)）；xAI 新音色（[#6543](https://github.com/livekit/agents/pull/6543)）；AWS Polly 在 `aiobotocore>=3.8.0` 下静默修复（[#6540](https://github.com/livekit/agents/pull/6540)）；Krisp 电话模式语音隔离（[#6510](https://github.com/livekit/agents/pull/6510)）。
+
+- **Realtime 与 Agent 会话可靠性（1.6.7 内含）** — Realtime 模型自适应打断（[#6488](https://github.com/livekit/agents/pull/6488)）；chat-ctx push 超时时不再丢弃 realtime turn（[#6445](https://github.com/livekit/agents/pull/6445)）；`update_agent` handoff 时 `on_enter` 长生命周期不再阻塞 `session.run()`（[#6500](https://github.com/livekit/agents/pull/6500)）；OpenAI Responses WebSocket 连接池 stale 连接恢复（[#6523](https://github.com/livekit/agents/pull/6523)）；LLM 连接预热降低冷启动延迟（[#6484](https://github.com/livekit/agents/pull/6484)）。
+
+- **Avatar 与 Inference 网关（1.6.7 内含）** — 新增 Spatius avatar 插件（[#5821](https://github.com/livekit/agents/pull/5821)）及 SDK 升级至 1.0.4（[#6536](https://github.com/livekit/agents/pull/6536)）；`inference.AvatarSession` 支持通过网关 provisioning avatar（[#6492](https://github.com/livekit/agents/pull/6492)）；avatar 移除时跳过未找到 participant 的错误（[#6486](https://github.com/livekit/agents/pull/6486)）。
+
+- **Telemetry 与可观测性（1.6.7 内含）** — `agent_name` 写入 OTLP resource attribute（[#6539](https://github.com/livekit/agents/pull/6539)）；项目禁用 OTEL 上传时抑制重复错误日志（[#6167](https://github.com/livekit/agents/pull/6167)）；simulation/redaction 遥测标签（[#6497](https://github.com/livekit/agents/pull/6497)）；`livekit-protocol` 下限提升至 `>=1.1.21`（[#6541](https://github.com/livekit/agents/pull/6541)）。
+
+- **进行中的 PR（未合入，窗口内活跃）** — [#6546](https://github.com/livekit/agents/pull/6546) 修复 `TypedDict` 在 `to_response_format_param` 中 `Required`/`NotRequired` 字段处理（含测试）；[#6547](https://github.com/livekit/agents/pull/6547) 在 session report 中记录 recording options（标注为 LK Cloud 内部 breaking change）；[#6545](https://github.com/livekit/agents/pull/6545) 新增 LiveTalking avatar 插件。
+
+---
+
+## Watchlist
+
+1. **1.6.7 升级与 `livekit-protocol>=1.1.21` 依赖** — [#6541](https://github.com/livekit/agents/pull/6541) 已随 1.6.7 发布；若环境仍锁定旧版 protocol，session report 上传会在 `MetricsRecordingHeader.simulated` 处崩溃。升级前请确认依赖解析。
+
+2. **AWS Polly 修复无自动化测试** — [#6540](https://github.com/livekit/agents/pull/6540) 已入 1.6.7 但 PR 明确未添加回归测试（需 live AWS creds）。`aiobotocore` 后续 API 变更存在再次静默失败风险。
+
+3. **Fork 持续落后 upstream 318 commits** — 本仓库 `origin/main` 未同步 1.6.7 及此前 33 项变更。建议计划 bulk sync，避免自动化摘要与 fork 代码状态脱节。
