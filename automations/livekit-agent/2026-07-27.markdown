@@ -1,0 +1,33 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-26 00:02 UTC → 2026-07-27 00:02 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 0
+
+---
+
+## 关键变更
+
+- **静默日：upstream `main` 无新合入** — 过去 24 小时内 `upstream/main` 未出现新的 merge commit。当前 HEAD 仍为 7 月 24 日发布的 [`livekit-agents@1.6.7`](https://github.com/livekit/agents/pull/6532)（`48c1793`），该版本打包了自 1.6.6 以来的 33 条变更。
+
+- **工具返回值 falsy 值丢失（[#6551](https://github.com/livekit/agents/pull/6551)，开放中，7/26 更新）** — `make_function_call_output` 中 `str(output or "")` 会将 `0`、`False`、`0.0`、`[]`、`{}` 等合法返回值折叠为空字符串，导致模型收不到工具结果。修复方案为仅对 `None` 映射为 `""`。影响：所有使用 function tool 且可能返回 falsy 值的 agent；作者注明尚未添加单元测试。
+
+- **多段 agent 语音时打断状态被重置（[#6550](https://github.com/livekit/agents/pull/6550)，开放中，7/26 更新，修复 [#6548](https://github.com/livekit/agents/issues/6548)）** — 单轮对话中工具调用后的第二段 agent 语音会错误触发 `_reset_state()`，清除 `_overlap_started`，导致用户打断被静默吞掉。PR 移植自 agents-js #2117，并新增 `test_interruption_overlap_state.py`（3 个回归用例，1274 unit tests 通过）。影响：使用 adaptive interruption / barge-in 的语音 agent，属于高风险路径。
+
+- **TTS 转录未剥离 `***bold italic***` 强调（[#6549](https://github.com/livekit/agents/pull/6549)，开放中，7/26 更新）** — `filter_markdown` 仅处理 `*italic*` 与 `**bold**`，`***text***` / `___text___` 分隔符会泄漏到 TTS 被朗读。新增流式分块测试覆盖多种 chunk size。
+
+- **首条 interim STT 延迟指标（[#6535](https://github.com/livekit/agents/pull/6535)，开放中，7/26 更新，关闭 [#6533](https://github.com/livekit/agents/issues/6533)）** — 新增 `first_interim_delay`：从 VAD 检测到语音开始到首条 partial 转录的耗时，写入 `EOUMetrics` 与 OTLP histogram `lk.agents.turn.first_interim_delay`。影响：可观测性增强，无运行时行为变更。
+
+- **仍在队列中的近期 PR** — [#6546](https://github.com/livekit/agents/pull/6546)（TypedDict required/optional 字段处理）、[#6547](https://github.com/livekit/agents/pull/6547)（session report 包含 recording options）、[#6545](https://github.com/livekit/agents/pull/6545)（LiveTalking avatar 插件）自 7/25 起开放，本窗口内无新进展。
+
+- **[#5431](https://github.com/livekit/agents/pull/5431) 关闭未合入** — LLM-based turn completion detector PR 于 7/26 关闭（`mergedAt: null`），未进入 `main`。
+
+---
+
+## Watchlist
+
+1. **打断（interruption）修复待合入** — [#6550](https://github.com/livekit/agents/pull/6550) 针对生产可见的"用户说话但 agent 不停"问题，测试覆盖充分但尚未 merge；合入前建议关注与 [#6537](https://github.com/livekit/agents/pull/6537)（realtime preemptive generation）的交互。
+
+2. **#6551 缺少自动化测试** — 单行修复位于 `llm/utils.py` 热路径，作者明确表示未添加单测；`0`/`False` 返回场景存在再次回归风险。
+
+3. **Fork 落后 upstream 318 commits** — `origin/main` 仍停留在 1.6.6 时代，未同步 1.6.7 及之后所有变更。建议计划 bulk sync，避免本地 fork 与 upstream 摘要脱节。
