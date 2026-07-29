@@ -1,0 +1,31 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-28 00:01 UTC → 2026-07-29 00:01 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 5
+
+---
+
+## 关键变更
+
+- **Avatar 鉴权迁移至 Gateway 侧签发（[#6575](https://github.com/livekit/agents/pull/6575)）** — `inference.AvatarSession` 不再在客户端本地 mint avatar worker token，改由 agent-gateway（livekit/agent-gateway#1095）服务端签发，以保障 `lk.avatar_provider` 等计费/归因字段由 gateway 控制而非客户进程自报。`AvatarSession.start()` **破坏性变更**：移除 `livekit_api_key` / `livekit_api_secret` 参数，仅保留 `livekit_url`；请求体去掉 `livekit_token`，新增 `avatar_name`。新增/更新 30 项 `tests/test_inference_avatar.py` 覆盖。
+
+- **LLM 工具默认值与 response format 语义统一（[#6444](https://github.com/livekit/agents/pull/6444)）** — 修复 strict JSON schema 下工具默认值在 `Literal`/`anyOf`/`$ref` 等形状上未正确应用的问题；工具 schema 保留 null sentinel（`null` 表示使用 Python 默认值），而 `response_format` 路径不再注入 sentinel，避免 Pydantic 校验失败。新增 `tests/test_response_format.py`（87 行）并扩展 `tests/test_tools.py`（+101 行）。**行为变更**：`response_format` 中 defaulted 非 nullable 字段不再接受 `null`；`Field(default_factory=...)` 仍无 sentinel，留待后续。
+
+- **放宽 OpenTelemetry 版本约束（[#6552](https://github.com/livekit/agents/pull/6552)，关闭 [#6544](https://github.com/livekit/agents/issues/6544)）** — `opentelemetry-api`/`-sdk`/`-exporter-otlp` 从 `~=1.39.0` 放宽至 `>=1.39.0,<2`，解除与 OTel 1.40–1.44 及其他 instrumentation 包的安装冲突。改动 `livekit-agents/pyproject.toml` 与 `uv.lock`。
+
+- **Turn detection 语言跟踪修复（[#6531](https://github.com/livekit/agents/pull/6531)，关闭 [#6530](https://github.com/livekit/agents/issues/6530)）** — `AudioRecognition` 在多语言 STT 返回 `multi`/`auto` 模式值时，不再覆盖最近一次具体语言，避免 turn detector 收到错误语言提示。统一 final 与 preflight transcript 的语言跟踪逻辑，新增 `tests/test_audio_recognition_turn_detection.py` 回归测试。
+
+- **Avatar 示例修复（[#6574](https://github.com/livekit/agents/pull/6574)）** — `examples/avatar/inference_agent.py` 将 `image_url`/`prompt` 改经 `extra_kwargs`（`LemonSliceOptions`）传入，修复自 #6492 引入后示例无法运行的 `TypeError`。同步更新 `examples/avatar/README.md`。
+
+- **活跃 PR 生态（未合入，24h 内更新）** — 同日 upstream 大量 voice/插件 PR 推进：`#6592`（关闭时导出未提交的 `user_turn` span，AGT-3200）、`#6589`/`#6582`/`#6583`（FallbackAdapter prewarm 传播）、`#6580`（AMD SIP 检测超时在 answer 后启动）、`#6579`（realtime 延迟 transcript 按 speech start 排序）、`#6590`（expressive mode 括号剥离）、`#6594`/`#6587`（Cartesia/xAI STT 参数暴露）。voice 打断、prewarm 与 telemetry 仍是活跃主线。
+
+---
+
+## Watchlist
+
+1. **Avatar API 破坏性变更需与 Gateway 同步上线（[#6575](https://github.com/livekit/agents/pull/6575)）** — 必须与 agent-gateway#1095 同时部署；对 gateway #1095 发送 `livekit_token` 且缺少 `agent_identity` 将返回 400。已使用 `AvatarSession.start(livekit_api_key=..., livekit_api_secret=...)` 的 1.6.7+ 集成需在升级后移除这两个参数；跨项目 room/key 配置不再支持。
+
+2. **#6444 response_format 行为变更与 default_factory 缺口** — 依赖 LLM 对 defaulted 字段发送 `null` 的 `response_format` 集成将收到校验错误；`Field(default_factory=...)` 工具字段仍无 wire sentinel，合入后建议审查自定义 tool schema 与 response format 用法。
+
+3. **Fork 持续落后 upstream 326 commits** — 今日 upstream 合入 5 条（#6575/#6574/#6444/#6531/#6552），本仓库 `origin/main` 未同步。摘要基于 upstream 证据，fork 代码状态可能脱节，建议计划 bulk sync。
