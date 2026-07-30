@@ -1,0 +1,33 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-07-29 00:01 UTC → 2026-07-30 00:01 UTC  
+**Repository:** [livekit/agents](https://github.com/livekit/agents) (`upstream/main`)  
+**Commits landed:** 9
+
+---
+
+## 关键变更
+
+- **Realtime 服务端 turn detection 自动禁用（[#6495](https://github.com/livekit/agents/pull/6495)）** — 当用户配置了客户端侧 turn-taking（TurnDetector、`vad`、`manual` 或显式 interruption mode）且模型支持时，会话自动禁用 realtime 模型的服务端 turn detection，避免客户端 EoT/barge-in 与服务端检测冲突。新增 `RealtimeCapabilities.can_disable_turn_detection` 与 `session(turn_detection_disabled=...)` 接缝；OpenAI realtime 完整支持，xAI/Gemini 等插件 accept-and-ignore（`can_disable_turn_detection` 保持 False）。改动 12 个文件（+600/-52），新增 `tests/test_realtime_auto_disable_turn_detection.py`（385 行）与 OpenAI realtime 测试扩展。
+
+- **打断逻辑：interim 转录不再直接触发 barge-in（[#6599](https://github.com/livekit/agents/pull/6599)，修复 AGT-3202）** — 有本地 VAD 的会话改由 VAD 主导 barge-in 并应用 `min_interruption_duration`；STT partial 可能陈旧或仅含标点，与 VAD 双信号会误停合法 agent 播放。无 VAD 的会话仍保留 interim 打断，final transcript 仍为 fallback。`agent_activity.py` +39 行回归测试于 `tests/test_agent_session.py`。
+
+- **xAI / Cartesia STT turn-detection 参数全面暴露（[#6587](https://github.com/livekit/agents/pull/6587)、[#6594](https://github.com/livekit/agents/pull/6594)、[#6597](https://github.com/livekit/agents/pull/6597)）** — xAI STT 新增 `vad_threshold`、`smart_turn`、`smart_turn_timeout`、`keyterm`（修复 [#6588](https://github.com/livekit/agents/issues/6588)）；Cartesia ink-2 新增 `turn_start_threshold`、`turn_eager_end_threshold`、`turn_end_threshold`、`turn_end_timeout_ms`、`keyterm`；Inference gateway 侧 `CartesiaOptions` TypedDict 补齐对应类型（gateway 已接受 `extra_kwargs`，此前仅缺 discoverability）。均为 `NotGivenOr`，未设置时查询串与旧行为一致。
+
+- **Data-capture workflows 纠错消息改走 tool output（[#6372](https://github.com/livekit/agents/pull/6372)）** — `confirm_*` 工具及信用卡校验分支不再在工具执行中调用 `session.generate_reply()`（会与同轮 tool_response 竞争且不入 chat context），改为将纠错指令作为 tool 返回值，经正常 tool-response 回复合并。新增 `examples/data_capture_sim` 仿真 harness 与 CI workflow（`.github/workflows/data-capture-sim.yml`），覆盖 email/phone/address/DOB/name/credit card 各纠错分支。
+
+- **Evals judge 推理选项修复（[#6566](https://github.com/livekit/agents/pull/6566)、[#6609](https://github.com/livekit/agents/pull/6609)）** — #6566 停止 judge 强制注入 Chat Completions 专用的 `reasoning_effort="none"`（对 OpenAI Responses 客户端会失败）；#6609 为 Inference OpenAI LLM 将默认 `reasoning` 设为 `none` 作为补充。新增 `tests/test_judge.py` 回归覆盖。
+
+- **Homepage 语音 Agent 示例合入（[#6422](https://github.com/livekit/agents/pull/6422)）** — 新增 `examples/homepage/`，为 livekit.io 首页 demo 的完整 voice agent：Gemma 4 31B + Deepgram Nova-3 + Inworld TTS-2 + turn detector + ai-coustics 隔离；两层知识架构（SDK 知识内嵌 prompt，产品知识经 `lookup_product` tool 从 Markdown 加载）。含 unit tests、`evals` 标记的 LLM 行为测试、Dockerfile 与 README。
+
+- **活跃 PR 生态（未合入，24h 内更新）** — 打断栈仍在推进：`#6600`（Gemini Live 打断时交付 tool results，修复 [#6569](https://github.com/livekit/agents/issues/6569)）、`#6608`（出站 SIP 禁用 AEC warmup）、`#6602`（reasoning/tools 委托至第二 LLM）、`#6610`（duplicate tool policy）。telemetry/fallback 线：`#6592`（关闭时导出未提交 user_turn span）、`#6589`/`#6585`（FallbackAdapter prewarm + Soniox RECOGNITION_USAGE）。
+
+---
+
+## Watchlist
+
+1. **Realtime turn detection 自动禁用 rollout 风险（[#6495](https://github.com/livekit/agents/pull/6495)）** — 600 行跨 voice + 6 个 realtime 插件的大改动；xAI 明确未启用（client turn-taking 不稳定），Gemini/AWS 等无 `commit_audio`/`clear_audio` 路径仅 ignore flag。合入后建议重点回归 OpenAI realtime + VAD/TurnDetector 组合的 EoT 与 barge-in 行为。
+
+2. **Gemini Live 打断死锁仍未修复（[#6600](https://github.com/livekit/agents/pull/6600) OPEN）** — 客户端发起打断（`session.interrupt()`、handoff、false-interruption resume）时若 tool result 未交付，Gemini 永久阻塞；#6599 改善了 VAD 侧打断，但 Gemini realtime 路径仍需 #6600 合入。
+
+3. **Fork 持续落后 upstream 335 commits** — 今日 upstream 合入 9 条（打断/turn-taking 主线密集），本仓库 `origin/main` 未同步。摘要基于 upstream 证据，fork 代码状态可能脱节，建议计划 bulk sync。
