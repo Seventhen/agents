@@ -1,0 +1,33 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-07-30 00:02 UTC — 2026-07-31 00:02 UTC**（与每日 cron 触发对齐）
+
+**上游追踪（[livekit/agents](https://github.com/livekit/agents) `main`）**：过去 24 小时 **10 个已合并提交**（10 个 PR），集中在 Inference STT 打断路径、Realtime 会话时间线、Expressive mode 与 STT turn 收尾。本 fork `main` 相对上游 **落后 345 个提交**。
+
+---
+
+## 要点变更
+
+- **Inference Ink-2 打断三连修：词对齐声明、语音起点与 fallback 对齐**（[#6629](https://github.com/livekit/agents/pull/6629)、[#6630](https://github.com/livekit/agents/pull/6630)、[#6633](https://github.com/livekit/agents/pull/6633)，2026-07-30 晚间 UTC）：`inference.STT` 不再对所有模型硬编码 `aligned_transcript="word"`（Ink-2 等无词级时间戳的模型此前会误启 adaptive interruption 并关闭快速 VAD 路径）；配合 gateway 变更处理 Ink-2 的 speech onset；并在服务端 fallback 到无词对齐的 STT 时仅在有对齐能力时才声明 word alignment（Fixes AGT-3210）。影响：经 LiveKit Inference 使用 Ink-2 的 agent 打断延迟应明显改善；涉及 `livekit-agents/livekit/agents/inference/stt.py`，并新增 `test_inference_stt_aligned_transcript_claim.py`、`test_inference_stt_start_of_speech.py`。
+
+- **Realtime 会话时间线修复：用户轮次位置与 tool call 时间戳**（[#6616](https://github.com/livekit/agents/pull/6616)、[#6615](https://github.com/livekit/agents/pull/6615)，2026-07-30 20:55 UTC）：用户消息此前按 provider **交付 transcript 的时刻**落位，而 assistant 消息按 **开始被听到的时刻**（`started_speaking_at`）落位，导致 Cloud 轨迹中「问在答后」；Realtime 回调中 tool call 的 `created_at` 未在执行开始时重置，会使 tool call 排在请求它的 assistant 消息之前。影响：Realtime + Cloud transcript / RunResult 顺序更准确；变更在 `agent_activity.py`，含 `test_realtime_tool_call_created_at.py` 等测试。
+
+- **STT turn 收尾：空 flush 时仍发送 commit**（[#6598](https://github.com/livekit/agents/pull/6598)，2026-07-30 09:15 UTC）：`AudioByteStream.flush()` 在缓冲区为空时返回 `[]`，约 1/5 的 flush 会跳过 finalize，使 `has_ended` 泄漏到下一轮 utterance。ElevenLabs Scribe v2 在无 `commit` 时永不 finalize；Deepgram 将 `Finalize` 提出帧循环。影响：流式 STT 轮次边界更可靠；触及 `elevenlabs/stt.py`、`deepgram/stt.py`、`deepgram/stt_v2.py`，含对应插件测试。
+
+- **Expressive mode 选项重构与括号处理调整**（[#6406](https://github.com/livekit/agents/pull/6406)、[#6590](https://github.com/livekit/agents/pull/6590)，2026-07-30）：重构 expressive 选项并移除 prompt presets（`voice/presets.py` 等）；取消对 TTS 对齐 transcript 的无条件方括号剥离（Inworld 等 provider 会在 timed transcript 中保留括号）。影响：使用 expressive mode 或依赖 bracket 内容的 TTS 对齐场景需回归；开放跟进 [#6632](https://github.com/livekit/agents/pull/6632)（inference 注册替代 presets）、[#6631](https://github.com/livekit/agents/pull/6631)（Fish Audio）。
+
+- **CJK 文本 TTS：剥离紧贴词字符的 Markdown 强调符**（[#6560](https://github.com/livekit/agents/pull/6560)，2026-07-30 07:57 UTC）：中文、日文、韩文、泰文等无空格书写场景下，`**强调**` 曾原样送入 TTS；支持 `***bold italic***` 与 `---` 水平线清理，保留 `snake_case` 等 underscore 边界。影响：多语言 TTS 自然度提升；变更在 `tts/markup_utils.py`、`transcription/filters.py`。
+
+- **bithuman：Python 3.14 跳过 SDK 依赖**（[#6561](https://github.com/livekit/agents/pull/6561)，2026-07-30 07:55 UTC）：`bithuman` 无 3.14 构建，在 `pyproject.toml` 用 `python_version < '3.14'` 门控依赖，避免 `uv sync` 失败；import 点打印原因而非裸 `ModuleNotFoundError`。开放跟进 [#6614](https://github.com/livekit/agents/pull/6614) 收紧 `requires-python` 与元数据 fail-closed。
+
+---
+
+## Watchlist
+
+1. **Ink-2 打断修复需端到端验证**：[#6629](https://github.com/livekit/agents/pull/6629)/[#6630](https://github.com/livekit/agents/pull/6630)/[#6633](https://github.com/livekit/agents/pull/6633) 分别处理对齐声明、speech onset 与 fallback；升级后应在 Inference + Ink-2 路径对比打断延迟，并确认其他 STT 模型的 adaptive interruption / VAD 路径未被误关。
+
+2. **Gemini Live 打断死锁仍未合并**：[#6600](https://github.com/livekit/agents/pull/6600)（`fix(voice): deliver tool results to realtime session on interruption`）仍 **OPEN**，针对客户端主动打断时未交付 tool result 导致 Gemini 永久等待（[#6569](https://github.com/livekit/agents/issues/6569)）；与今日时间线修复互补，生产使用 Gemini Live + tool call + `session.interrupt()` 需持续关注。
+
+3. **Fork 漂移 345 提交 + STT/Expressive 默认行为变更叠加**：本仓库 `main` 未合入上述 10 个上游 PR；若生产基于 fork，需计划 merge/rebase；同时 [#6598](https://github.com/livekit/agents/pull/6598) 的 flush/commit 逻辑与 [#6406](https://github.com/livekit/agents/pull/6406) 的 expressive 重构均影响默认路径，建议在预发对 ElevenLabs/Deepgram STT 与 expressive TTS 做回归。
