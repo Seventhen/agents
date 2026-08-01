@@ -1,0 +1,35 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-07-31 00:01 UTC — 2026-08-01 00:01 UTC**（与每日 cron 触发对齐）
+
+**上游追踪（[livekit/agents](https://github.com/livekit/agents) `main`）**：过去 24 小时 **14 个已合并提交**（14 个 PR），集中在 CLI 迁移、Expressive mode 收尾、Fallback prewarm 修复与插件/依赖更新。本 fork `main` 相对上游 **落后 360 个提交**。
+
+---
+
+## 要点变更
+
+- **CLI 迁移：废弃 `console` / `dev` 模式（[#6656](https://github.com/livekit/agents/pull/6656)）** — 在 legacy rich CLI 中为 `console` 与 `dev` 添加弃用提示，引导用户迁移至 `lk agent console` / `lk agent dev`；`run_app` 已有通用 `DeprecationWarning`，本次补齐各命令的迁移指引。影响：现有 `python myagent.py console|dev` 工作流将看到弃用通知；开放跟进 [#6657](https://github.com/livekit/agents/pull/6657) 将彻底移除实现（−1.4k 行）并保留迁移消息。
+
+- **Expressive mode 收尾：presets 移除 + Fish Audio + inference 注册（[#6632](https://github.com/livekit/agents/pull/6632)、[#6631](https://github.com/livekit/agents/pull/6631)）** — 基于约 2,000 次 eval 结论，移除 `formal`/`casual` presets（`voice/presets.py` 删除），改为 provider-neutral 语域规则与 Fish Audio 条件性指导；`nonverbal_sounds` 语义变更：空 dict 表示全部开启，`False` 为全部关闭。影响：使用 expressive mode 的 agent 需确认 `NonverbalOptions` 配置；新增 `test_tokenizer_xml_markup.py` 覆盖。
+
+- **Fallback adapter prewarm 修复（[#6582](https://github.com/livekit/agents/pull/6582)、[#6583](https://github.com/livekit/agents/pull/6583)）** — `LLM.FallbackAdapter` 与 `STT.FallbackAdapter` 此前未将 `prewarm()` 委托给主 provider，导致首条回复承担完整 DNS + TLS 建连开销（TTS FallbackAdapter 已正确实现）。修复后仅预热 primary instance，与 TTS 行为对齐。影响：使用 fallback 包装 OpenAI/Anthropic 等 provider 的会话冷启动延迟应降低。
+
+- **Krisp 默认降噪级别下调（[#6640](https://github.com/livekit/agents/pull/6640)、[#6651](https://github.com/livekit/agents/pull/6651)）** — `noise_suppression_level` 默认从 100 降至 75，修复过高降噪导致语音失真；文档同步更正默认值说明。影响：Krisp 插件默认行为变更，现有未显式配置的用户将自动获得新默认。
+
+- **Anthropic SDK 重试策略对齐（[#6604](https://github.com/livekit/agents/pull/6604)，Fixes [#6603](https://github.com/livekit/agents/issues/6603)）** — `anthropic.AsyncClient` 默认 `max_retries=2` 与框架 `conn_options.max_retry` 叠加，导致 wall-clock 超出 `conn_options.timeout`（尤其 FallbackAdapter 场景）。现默认 `max_retries=0`，与 OpenAI 插件一致；新增 `test_plugin_anthropic.py` 覆盖。影响：Anthropic 调用超时行为更可预测；调用方可通过构造参数恢复 SDK 重试。
+
+- **依赖与插件扩展** — livekit SDK 升至 **1.1.14**（[#6654](https://github.com/livekit/agents/pull/6654)）；Cerebras 模型列表与默认更新（[#6593](https://github.com/livekit/agents/pull/6593)）；Smallest STT 新增 endpointing、keyword boosting、format 与句子级时间戳（[#6565](https://github.com/livekit/agents/pull/6565)）；Phonic 插件支持 `configs_for_tools` 按工具覆盖行为（[#6634](https://github.com/livekit/agents/pull/6634)）。
+
+- **Voice / room 小修复** — `room_io` 恢复播放时不再重复触发 `playback_started`（[#6636](https://github.com/livekit/agents/pull/6636)）；`strip_thinking_tokens` 容忍 list 形态的 streaming delta content（[#6625](https://github.com/livekit/agents/pull/6625)）；bithuman 在无 SDK 构建的 Python 版本上 fail-closed（[#6614](https://github.com/livekit/agents/pull/6614)）。
+
+---
+
+## Watchlist
+
+1. **CLI 破坏性跟进 [#6657](https://github.com/livekit/agents/pull/6657) 待合并** — 在 [#6656](https://github.com/livekit/agents/pull/6656) 弃用通知之后，将移除 `console`/`dev` 全部实现（含 sounddevice、音频/文本模式 UI），命令保留但 exit 1 并打印迁移指引。所有 `python myagent.py console|dev` 文档与示例需同步更新；`lk agent` 路径不受影响。
+
+2. **Gemini Live 打断死锁仍未合并** — [#6600](https://github.com/livekit/agents/pull/6600)（`fix(voice): deliver tool results to realtime session on interruption`）仍 **OPEN**（上次更新 2026-07-29），针对客户端主动打断时未交付 tool result 导致 Gemini 永久等待；与昨日合入的 realtime 时间线修复（[#6615](https://github.com/livekit/agents/pull/6615)/[#6616](https://github.com/livekit/agents/pull/6616)）互补。同时关注开放 PR [#6644](https://github.com/livekit/agents/pull/6644)（按 playout 顺序打断、在首个 protected speech 处停止）与 [#6642](https://github.com/livekit/agents/pull/6642)（`create_response=False` 客户端轮次接管）。
+
+3. **Fork 漂移 360 提交 + Expressive/Krisp 默认行为叠加** — 本仓库 `main` 未合入今日 14 个上游 PR；若生产基于 fork，需计划 merge/rebase。同时 [#6632](https://github.com/livekit/agents/pull/6632) 的 `NonverbalOptions` 语义变更与 [#6640](https://github.com/livekit/agents/pull/6640) 的 Krisp 默认降噪调整均影响未显式配置的用户，建议在预发对 expressive TTS 与 Krisp 降噪路径做回归。
