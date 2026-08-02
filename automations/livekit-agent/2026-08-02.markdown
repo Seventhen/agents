@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-08-01 00:02 UTC — 2026-08-02 00:02 UTC**（与每日 cron 触发对齐）
+
+**上游追踪（[livekit/agents](https://github.com/livekit/agents) `main`）**：过去 24 小时 **1 个已合并提交**（1 个 PR），为 outbound SIP 场景的 AEC warmup 修复。本 fork `main` 相对上游 **落后 361 个提交**。
+
+---
+
+## 要点变更
+
+- **Outbound SIP 禁用 AEC warmup（[#6608](https://github.com/livekit/agents/pull/6608)，Fixes AGT-3199）** — 外呼 SIP 场景中，用户可能在 greeting 播放前就开始说话，但默认 3 秒 AEC warmup 会抑制这些初始打断。修复通过检测 SIP participant 的 `sip.ruleID` 属性为空来识别 outbound 呼叫，仅在未显式设置 `aec_warmup_duration` 时自动禁用 warmup；其他呼叫仍保持 3 秒默认。改动涉及 `agent_session.py`（+27/−4）、`room_io.py`（+1）及新增 `test_agent_session.py` 测试（+59 行）。
+
+- **参数语义调整：`aec_warmup_duration` 默认改为 `NOT_GIVEN`** — 此前构造函数默认值为 `3.0`，现改为 `NOT_GIVEN` 以区分「用户未设置」与「用户显式设置」；框架在 `room_io` 链接 participant 后根据 SIP 类型动态解析最终值。影响：显式传入 `aec_warmup_duration` 的 agent 行为不变；outbound SIP 自动获得 `None`（不禁用打断）；inbound/非 SIP 仍为 3 秒。
+
+- **合入节奏放缓** — 对比前日 14 个 PR 合入，今日上游仅合并 1 个 targeted bugfix，voice/interrupt 栈的大改动（[#6662](https://github.com/livekit/agents/pull/6662)、[#6660](https://github.com/livekit/agents/pull/6660)）仍在 review 中，尚未进入 `main`。
+
+- **活跃开放 PR：暂停语音与 turn 丢弃修复（[#6662](https://github.com/livekit/agents/pull/6662)，2026-08-01 更新）** — 针对 agent speech 被 pause 后的三类问题：(a) realtime 无 STT 时 turn 被静默丢弃；(b) pause 过早关闭 adaptive detector 的 overlap 窗口导致 verdict 无法到达；(c) resume timer 与 turn commit 竞态。改动集中在 turn gate、overlap 生命周期与 resume 时序。
+
+- **活跃开放 PR：非阻塞 tool 会话工作丢失修复（[#6660](https://github.com/livekit/agents/pull/6660)，Fixes [#6658](https://github.com/livekit/agents/issues/6658)）** — `ctx.update("")` 过早 resolve `first_update_fut` 导致 `RunResult` 在 tool body 和 `ctx.foreground()` 中的 agent handoff 完成前结束；测试框架下 session 关闭会跳过 forwarded activity。修复让活跃 `RunResult` 等待 tool body（5s 超时，与 realtime auto reply 一致），新增 `test_run_result_handoff_in_tool.py` 四个用例。
+
+---
+
+## Watchlist
+
+1. **Voice interrupt 栈仍有多个开放 PR 待合入** — [#6662](https://github.com/livekit/agents/pull/6662)（pause/resume 与 turn 丢弃）、[#6644](https://github.com/livekit/agents/pull/6644)（按 playout 顺序打断）、[#6642](https://github.com/livekit/agents/pull/6642)（`create_response=False` 客户端轮次接管）均在近 48 小时内活跃更新；与昨日已合入的 Ink-2 栈（[#6629](https://github.com/livekit/agents/pull/6629)/[#6630](https://github.com/livekit/agents/pull/6630)）叠加，建议在预发对 barge-in / pause-resume / realtime 无 STT 路径做端到端回归。
+
+2. **Gemini Live 打断死锁仍未合并** — [#6600](https://github.com/livekit/agents/pull/6600)（`fix(voice): deliver tool results to realtime session on interruption`）仍 **OPEN**（上次更新 2026-07-29），客户端主动打断时未交付 tool result 可导致 Gemini 永久等待；与 [#6660](https://github.com/livekit/agents/pull/6660) 的 tool 生命周期修复互补但覆盖不同场景。
+
+3. **Fork 漂移 361 提交 + CLI 破坏性跟进** — 本仓库 `main` 未合入今日上游修复及前日 14 个 PR；若生产基于 fork 需计划 merge/rebase。同时 [#6657](https://github.com/livekit/agents/pull/6657)（彻底移除 `console`/`dev` 实现，−1.4k 行）与 [#6659](https://github.com/livekit/agents/pull/6659)（`livekit-agents@1.6.8` release）仍待合并，升级窗口需关注 CLI 迁移与版本发布节奏。
