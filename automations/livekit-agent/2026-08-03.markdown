@@ -1,0 +1,43 @@
+# LiveKit Agents 工程日报
+
+## 覆盖时间
+
+**2026-08-02 00:00 UTC — 2026-08-03 00:01 UTC**（与 cron 触发 `2026-08-03T00:01:53Z` 对齐）
+
+数据来源：`git log upstream/main`、`gh` API 查询 [livekit/agents](https://github.com/livekit/agents) `main` 合并 PR。
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**；`HEAD` 仍为 `f9b68de7`（2026-05-27，[#5857](https://github.com/livekit/agents/pull/5857)）。相对上游 **落后 369 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+**上游追踪（livekit/agents `main`）**：同期 **8 个已合并 PR**；以下要点均来自上游提交/PR 证据。本窗口 **无安全或依赖版本升级类提交**。
+
+---
+
+## 要点变更
+
+- **暂停语音与打断链路修复**（[#6662](https://github.com/livekit/agents/pull/6662)，2026-08-02 08:23 UTC）：修复 agent 语音暂停期间 turn gate 误判、打断判定 overlap 以及 resume 定时器过早触发，解决 realtime 无 STT 场景下 turn 被静默丢弃的问题。影响：使用 pause/resume 或 barge-in 的 voice agent 对话连续性；变更集中在 `agent_activity.py`、`audio_recognition.py`，附带 `test_false_interruption_resume.py` 等回归测试。
+
+- **OpenAI Realtime 客户端侧 turn taking**（[#6642](https://github.com/livekit/agents/pull/6642)，2026-08-02 08:24 UTC，Fixes [#6635](https://github.com/livekit/agents/issues/6635)）：当 `create_response=False` 时，session 不再报告 server-side turn detection，`allow_interruptions=False` 得以正确生效。影响：使用 OpenAI Realtime + server VAD 且由客户端控制回复时机的集成需验证 turn 边界行为。
+
+- **投机生成（preemptive generation）容错**（[#6667](https://github.com/livekit/agents/pull/6667)，2026-08-02 20:47 UTC，Fixes [#5766](https://github.com/livekit/agents/issues/5766)）：最终 transcript 仅在大小写、空白或标点上有差异时，复用已有投机生成；仅在识别词或请求上下文变化时才作废。影响：降低 STT 格式化抖动导致的重复 LLM 调用与延迟；`test_agent_session.py -k preemptive_generation` 5 项通过。
+
+- **用户转录超时事件**（[#6182](https://github.com/livekit/agents/pull/6182)，2026-08-02 20:11 UTC）：新增 `transcription_timeout` 配置（默认 5.0s，可设 `None` 禁用）及 `user_transcription_timeout` 事件（`UserTranscriptionTimeoutEvent`），当 VAD 检测到语音但 STT 未产出 transcript 时触发。影响：agent 可主动提示用户重复发言，改善"说了但没识别到"的 UX；新增 `tests/test_transcription_timeout.py` 等测试。
+
+- **Google Realtime 资源泄漏修复**（[#6643](https://github.com/livekit/agents/pull/6643)，2026-08-02 07:29 UTC）：`RealtimeSession.aclose()` 现在正确释放 `genai.Client`，避免 websocket 关闭后 HTTP 客户端残留至 GC。影响：长时间运行或高频创建/销毁 Google Realtime session 的 agent 内存与连接泄漏风险降低。
+
+- **AWS 插件观测与计费修正**（[#6653](https://github.com/livekit/agents/pull/6653)、[#6663](https://github.com/livekit/agents/pull/6663)，2026-08-02）：[#6653](https://github.com/livekit/agents/pull/6653) 为 AWS Transcribe 流式 STT 补齐 `STTMetrics` 用量上报（Fixes [#6650](https://github.com/livekit/agents/issues/6650)）；[#6663](https://github.com/livekit/agents/pull/6663) 修正 Bedrock `prompt_tokens` 未计入 cached tokens、导致 `total_tokens` 不一致的问题。影响：使用 AWS STT/Bedrock 的 agent 监控与成本归因更准确。
+
+- **ElevenLabs STT 置信度**（[#6461](https://github.com/livekit/agents/pull/6461)，2026-08-02 07:26 UTC）：从 Scribe 返回的 per-word `logprob` 填充 `SpeechData.confidence`（此前恒为 `0.0`）。影响：依赖 confidence 过滤低质量 transcript 的下游逻辑（如 ElevenLabs STT）首次获得有效信号。
+
+---
+
+## Watchlist
+
+1. **打断栈仍有未合并 PR**：[#6644](https://github.com/livekit/agents/pull/6644)（interrupt walk 在 `disallow_interruptions` 队列项处停止）、[#6660](https://github.com/livekit/agents/pull/6660)（non-blocking tool 启动的对话工作不被丢弃）、[#6665](https://github.com/livekit/agents/pull/6665)（remote session `run_input` ack 丢失）仍 open；与今日合入的 [#6662](https://github.com/livekit/agents/pull/6662)/[#6642](https://github.com/livekit/agents/pull/6642) 同属 voice 核心路径，建议关注合并顺序与 e2e 回归。
+
+2. **Gemini Realtime 打断死锁仍未解决**：[#6600](https://github.com/livekit/agents/pull/6600)（打断时向 realtime session 投递 tool results）仍为 open；使用 Google Realtime + tool call 的生产 agent 在频繁打断场景下仍有挂起风险（[#6643](https://github.com/livekit/agents/pull/6643) 仅修复 client 泄漏，不覆盖此问题）。
+
+3. **1.6.8 发布与 CLI 破坏性变更待合入**：[#6659](https://github.com/livekit/agents/pull/6659)（`livekit-agents@1.6.8` PyPI 发布）与 [#6657](https://github.com/livekit/agents/pull/6657)（移除 `console`/`dev` CLI 实现，breaking）均仍 open；升级前需确认本地/CI 启动脚本已迁移至 `python -m livekit.agents` 路径。本 fork 相对上游 **369 提交落后**，bulk sync 计划宜尽快排期。
+
+---
+
+*生成时间：2026-08-03（自动化 cron）*
