@@ -1,0 +1,33 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-08-05 00:00 UTC → 2026-08-06 00:00 UTC
+
+**Source:** [livekit/agents](https://github.com/livekit/agents) `main` — 7 commits merged
+
+---
+
+## 关键变更
+
+- **Voice：`session.run()` 与 `ctx.foreground()` 竞态修复（[#6694](https://github.com/livekit/agents/pull/6694)）** — 工具在 `foreground()` 中调用 `update_agent()` 时，run 会在工具仍等待 floor 时提前结束，导致 handoff 丢失。通过 run guard 在工具持 floor 期间阻止 run 完成；`AgentTask` 同步挂起该 guard 以避免死锁。新增 330 行专项测试（`test_foreground_run_tracking.py`）。修复 [#6658](https://github.com/livekit/agents/issues/6658)。
+
+- **可观测性：LLM 吞吐与首句延迟指标广播（[#6373](https://github.com/livekit/agents/pull/6373)）** — 向 session host 广播 `llm_node_tps`（输出 tokens/sec）和 `llm_node_ttfs`（推理开始到首句交给 TTS 的延迟）。依赖 [livekit/protocol#1661](https://github.com/livekit/protocol/pull/1661)（已发布）。新增 `test_llm_node_metrics.py`。
+
+- **Telephony AMD：SIP 检测超时起点修正（[#6580](https://github.com/livekit/agents/pull/6580)）** — 运营商 early media 在接听前即可推送音频，导致 AMD 在振铃阶段耗尽检测预算、误判晚接听。改为在接听后开始计时；参与者消失且无音频时立即结算。修复 [#6187](https://github.com/livekit/agents/issues/6187)，新增 171 行 AMD 测试。
+
+- **STT 插件：Deepgram 词级标点一致性（[#6699](https://github.com/livekit/agents/pull/6699)）** — `SpeechData.text` 使用带标点的 transcript，而 `words` 取自未标点的 `word` 字段，同一对象内文本不一致。改为在 `punctuate=True` 时优先使用 `punctuated_word`。
+
+- **STT 插件：Soniox 用量上报频率修复（[#6585](https://github.com/livekit/agents/pull/6585)）** — `RECOGNITION_USAGE` 此前仅在 `<end>` endpoint 或 `finished`/error 帧上报，流尾部用量和电话场景取消断开时常丢失。改为每帧上报（delta 逻辑保证幂等）。部分修复 [#6584](https://github.com/livekit/agents/issues/6584)；纯静音无 token 流仍可能无上报。
+
+- **Turn detection：云端 EOT 可退出本地 fallback（[#6719](https://github.com/livekit/agents/pull/6719)）** — 云端 `TurnDetector` 现可显式 opt-out 本地 fallback，避免双重检测逻辑冲突。改动 `inference/eot/base.py` 与 `detector.py`。
+
+- **TTS Expressive mode：标签剥离后多余空格（[#6717](https://github.com/livekit/agents/pull/6717)）** — 修复 expressive markup 标签移除后残留额外空格的问题。更新 `markup_utils.py` 与相关 tokenizer 测试。
+
+---
+
+## Watchlist
+
+1. **Voice 生命周期仍有活跃 PR** — [#6694](https://github.com/livekit/agents/pull/6694) 已合并，但 [#6714](https://github.com/livekit/agents/pull/6714)（transcript pending 时延迟 false-interruption resume）和 [#6711](https://github.com/livekit/agents/pull/6711)（re-finalized transcript 分段）仍 open，与昨日 [#6691](https://github.com/livekit/agents/pull/6691)/[#6693](https://github.com/livekit/agents/pull/6693) 形成连续修复链，建议关注合并顺序与回归。
+
+2. **Deepgram 词级时间戳仍有未合并修复** — [#6712](https://github.com/livekit/agents/pull/6712)（`end_time` 应取最后一词而非第一词）与今日 [#6699](https://github.com/livekit/agents/pull/6699) 同属词级 transcript 精度问题，合并前建议一并验证。
+
+3. **Soniox 用量上报仍不完整** — [#6585](https://github.com/livekit/agents/pull/6585) 明确为 partial fix；纯静音无 token 场景可能仍无 `RECOGNITION_USAGE`，完整方案待 [#6584](https://github.com/livekit/agents/issues/6584) 设计决策。计费/配额依赖 Soniox 用量的部署需知悉此缺口。
