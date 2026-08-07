@@ -1,0 +1,35 @@
+# LiveKit Agents 每日工程摘要
+
+**Date range covered:** 2026-08-06 00:00 UTC → 2026-08-07 00:01 UTC
+
+**Source:** [livekit/agents](https://github.com/livekit/agents) `main` — 10 commits merged
+
+**本仓库（[Seventhen/agents](https://github.com/Seventhen/agents) `main`）**：过去 24 小时内 **无新合并提交**。相对上游 **落后 403 个提交**（`git rev-list --count origin/main..upstream/main`）。
+
+---
+
+## 关键变更
+
+- **TTS fallback：流式路径恢复探测修复（[#6684](https://github.com/livekit/agents/pull/6684)，Fixes [#6678](https://github.com/livekit/agents/issues/6678)）** — 此前 `FallbackSynthesizeStream` 在 provider 已被标为 unavailable 时跳过探测，且 `_pushed_tokens` 尚未就绪即返回，导致仅使用 `stream()` 的 agent 在 primary TTS 故障后永久钉死在 fallback。探测改到 `finally` 中、在 input 消费完毕后执行，并增加 `_closed` 守卫防止 `aclose()` 后泄漏恢复任务。新增 `test_tts_recover_on_streamed_path` 与 `test_no_recovery_probe_after_close`（+75 行）。
+
+- **Deepgram 词级时间戳：`end_time` 取末词（[#6712](https://github.com/livekit/agents/pull/6712)）** — `live_transcription_to_speech_data` 此前对 `start_time` 与 `end_time` 均取首词时间，导致词级 transcript 的结束时间偏短。与昨日 [#6699](https://github.com/livekit/agents/pull/6699) 标点一致性修复形成互补，共同改善 Deepgram 词级数据精度。
+
+- **Voice：`session_host` 参数（[#6725](https://github.com/livekit/agents/pull/6725)）** — `AgentSession.start()` 新增 `session_host` 选项，控制 `RemoteSession` 是否可通过 room 驱动/观测本会话。默认 True；同 job 内已有 primary session 时为 False；适用于 room 已有 agent、本会话仅作参与方的场景。console 子命令下忽略（hosting 是 console 连入会话的唯一路径）。
+
+- **Provider 扩展与 TTS 可靠性** — [#6700](https://github.com/livekit/agents/pull/6700) 为 Baseten 插件新增独立 `Qwen3STT`/`Qwen3TTS` 类（与现有 Whisper/Orpheus 路径并存，非破坏性），并为 Whisper STT 增加 `language_options`；[#6705](https://github.com/livekit/agents/pull/6705) OpenAI STT 支持 context hints，并将 `openai` 依赖下限升至 **>=2.50**（`uv.lock` 2.46→2.53）；[#6734](https://github.com/livekit/agents/pull/6734) Fish Audio 全部 TTS 请求（HTTP + WebSocket）默认启用 `quality-guard` 服务端重试。
+
+- **AWS Nova Sonic：文本块发送期间音频帧门控（[#6720](https://github.com/livekit/agents/pull/6720)）** — 修复 `generate_reply()` 与 `_process_audio_input` 竞态：TEXT `contentStart`/`contentEnd` 之间若到达 audioInput 帧，Nova Sonic 抛出 `ValidationException: Chat history should be sent completely before streaming audio`。现于文本块发送期间暂停音频帧推送。
+
+- **IPC / 运维可观测性** — [#6082](https://github.com/livekit/agents/pull/6082) worker 内存上报从 RSS 改为 PSS（`supervised_proc.py`，+67 行测试）；[#6732](https://github.com/livekit/agents/pull/6732) 修复 inference 子进程关闭后 `is_alive()` 抛 `ValueError` 导致 health check 返回 500 而非预期 503（Fixes [#6672](https://github.com/livekit/agents/issues/6672)）。
+
+- **音频：背景播放停止不再误报解码错误（[#6723](https://github.com/livekit/agents/pull/6723)）** — `BackgroundAudioPlayer` 主动 stop 时 PyAV 可能抛出 `InvalidDataError`/`EOFError`，循环播放场景尤为频繁。现区分 intentional stop 与真实解码失败，消除误报日志。
+
+---
+
+## Watchlist
+
+1. **Voice 生命周期修复链仍活跃** — 昨日关注的 [#6714](https://github.com/livekit/agents/pull/6714)（transcript pending 时延迟 false-interruption resume）仍 open；同日新增 [#6733](https://github.com/livekit/agents/pull/6733)（用户说话时勿启动 reply playout）、[#6731](https://github.com/livekit/agents/pull/6731)（user transcript 以 `item_id` 分段）、[#6729](https://github.com/livekit/agents/pull/6729)（xAI 每轮单一 final transcript）。与已合入的 [#6694](https://github.com/livekit/agents/pull/6694)/[#6725](https://github.com/livekit/agents/pull/6725) 形成连续改动，建议关注合并顺序与 interrupt/turn 回归。
+
+2. **TTS fallback 与 #6683 重叠** — [#6684](https://github.com/livekit/agents/pull/6684) PR 注明与 [#6683](https://github.com/livekit/agents/pull/6683)（task slot 拆分）有重叠，后者已合入；若后续再改 `aclose()` sweep 逻辑，需同时验证 chunked 与 streamed 两条恢复路径。
+
+3. **Fork 漂移持续扩大** — `origin/main` 相对 `upstream/main` 落后 **403** 个提交（昨日 393），无本地合并活动；跟进上游时需分批 rebase/merge 并重点回归 voice、TTS fallback 与 Deepgram 词级 transcript 相关路径。
