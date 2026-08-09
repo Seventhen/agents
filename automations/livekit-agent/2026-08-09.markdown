@@ -1,0 +1,31 @@
+# LiveKit Agents 工程日报
+
+**Date range covered:** 2026-08-08 00:01 UTC → 2026-08-09 00:01 UTC
+
+**仓库：** [livekit/agents](https://github.com/livekit/agents)（upstream/main）
+
+---
+
+## 关键变更
+
+- **静默日：upstream/main 零合入** — 过去 24 小时内 `upstream/main` 无新 merge；HEAD 仍为 **livekit-agents@1.6.9** ([#6753](https://github.com/livekit/agents/pull/6753)，2026-08-07 合入)。影响：生产环境无新行为变更，但多个高优先级修复仍在 review 队列中。
+
+- **Voice playout 挂起修复持续推进** — [#6745](https://github.com/livekit/agents/pull/6745)（fix: hold pending replies at playout launch）当日 **2 次 push**（`docs(voice): explain playout pause lifecycle` + `fix(voice): reconcile playout pause state`），+229 行，取代 [#6733](https://github.com/livekit/agents/pull/6733) 并保留原作者 co-author。针对 AGT-3240：pending reply 在 SOS hold 解除或 playout 启动时可能误入用户语音。影响：realtime 打断栈核心修复接近合入，但尚未 merge。
+
+- **Evals 可靠性观测接口新 PR** — [#6754](https://github.com/livekit/agents/pull/6754)（feat(evals): add ReliabilityObserver for external reliability scoring）新增 `ReliabilityTrace` / `ReliabilityReporter` / `ReliabilityObserver`（+616 行，3 文件），含 15 项单测；默认 metadata-only 导出，转写内容需显式 opt-in。影响：为 #6707 提供 provider-neutral 可靠性评分出口，无新 vendor 依赖。
+
+- **xAI Realtime 默认值与 API 覆盖对齐** — [#6755](https://github.com/livekit/agents/pull/6755) 当日更新，默认模型改为 `grok-voice-latest`、转写改为 `grok-transcribe`，新增 `force_message` / `reasoning` / live caption 支持；本地 36 项单测已通过。影响：作为 [#6729](https://github.com/livekit/agents/pull/6729) 的跟进，升级 1.6.9 的 xAI 集成需关注默认配置变化。
+
+- **AMD 呼叫筛选功能** — [#6202](https://github.com/livekit/agents/pull/6202)（feat(amd): support call screening）当日活跃更新（+1064 / -175 行），与 agents-js [#1386](https://github.com/livekit/agents-js/pull/1386) 联动。影响：SIP 外呼场景将支持 call screening 检测，合入后需端到端验证。
+
+- **第三方依赖批量更新** — [#5489](https://github.com/livekit/agents/pull/5489)（fix(deps): update third party deps）当日刷新：`json-repair` 0.60.1→0.61.7、`onnxruntime` ≥1.18,<1.24→**≥1.28,<1.29**、`pytest` 9.0.3→9.1.1。影响：onnxruntime 大版本跨度需关注 VAD/推理插件兼容性。
+
+---
+
+## Watchlist
+
+1. **Voice 生命周期修复栈仍未合入** — [#6745](https://github.com/livekit/agents/pull/6745) 已取代 [#6733](https://github.com/livekit/agents/pull/6733) 但两者均 OPEN；[#6714](https://github.com/livekit/agents/pull/6714)（待转写时延迟 false-interruption resume）亦未合入。连续两日无 merge 意味着 1.6.9 发布后 realtime 打断/转写回归风险仍在。
+
+2. **安全与配置跟进仍待合入** — [#6740](https://github.com/livekit/agents/pull/6740)（Cartesia WebSocket 握手错误中 API Key 脱敏）仍 OPEN；[#6747](https://github.com/livekit/agents/pull/6747)（自定义 expressiveness steering）在 [#6698](https://github.com/livekit/agents/pull/6698) 合入后亦未跟进 merge。生产日志与 expressive 集成需留意。
+
+3. **Fork 落后 upstream 408 commits + 依赖升级风险** — `origin/main` 未同步 1.6.9 及本周全部变更；[#5489](https://github.com/livekit/agents/pull/5489) 的 onnxruntime 1.28 约束变更可能影响本地 VAD 推理环境，合入前建议跑全量测试。
