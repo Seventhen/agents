@@ -1,0 +1,33 @@
+# LiveKit Agents 工程日报
+
+**Date range covered:** 2026-08-10 00:02 UTC → 2026-08-11 00:02 UTC
+
+**仓库：** [livekit/agents](https://github.com/livekit/agents)（upstream/main）
+
+---
+
+## 关键变更
+
+- **Voice 打断与 playout 修复栈集中合入（4 个 PR）** — 当日最活跃主题：`#6644` 在 `AgentActivity.interrupt()` 遇到禁止打断的排队 speech 时停止遍历，避免 `RuntimeError` 逃逸；`#6767` 修复已取消/已完成 speech 在 `allow_interruptions=False` 时仍抛错的问题；`#6728`（修复 AGT-3231）修正暂停 RoomIO 后已丢弃音频仍被计为已播放、导致 RecorderIO 用户轨 padding 错误；三者均新增/扩展 `tests/test_interrupt_protected_speech.py` 与 `tests/test_recording.py`。影响：打断栈行为更一致，录音与 playout 对齐更准确。
+
+- **VAD 推理隔离，降低峰值内存** — [#6770](https://github.com/livekit/agents/pull/6770) 修复 AGT-3253：bundled VAD 推理不再共享 event loop 默认 executor，每个 stream 使用独立单 worker executor 并在 close 时释放，避免 native per-thread 分配扩散。`tests/test_vad.py` 新增覆盖。影响：长时间运行或多 stream 场景下 PSS 峰值应下降。
+
+- **推理路径空 token 计数不再崩溃 session** — [#6763](https://github.com/livekit/agents/pull/6763) 修复 [#6595](https://github.com/livekit/agents/issues/6595)：OpenAI 兼容代理返回 `usage` 对象但 `completion_tokens: null` 时，Pydantic 校验不再导致 session 崩溃；改动在 `inference/llm.py`，新增 `tests/test_inference_llm_usage.py`。影响：使用非标准 OpenAI 代理的生产环境稳定性提升。
+
+- **Fallback 适配器 metrics 可观测性修正** — [#6690](https://github.com/livekit/agents/pull/6690) 为 STT/TTS/LLM/RealtimeModel 基类新增 `metrics_metadata` 属性，fallback 适配器报告实际活跃实例的 `model`/`provider`，`agent_activity.py` 中 turn histogram 标签不再全部折叠为 `FallbackAdapter`。影响：Prometheus turn 指标可按真实后端拆分。
+
+- **xAI Realtime 默认与 API 覆盖对齐** — [#6755](https://github.com/livekit/agents/pull/6755) 默认模型改为 `grok-voice-latest`，默认转写为 `grok-transcribe`；新增 `force_message`/`supports_say`、live caption 更新与 `reasoning`/speed 选项转发；扩展 `tests/test_realtime/test_xai_realtime_model.py`。影响：新部署默认行为变化，现有显式配置不受影响。
+
+- **Spatius 默认音频格式改为 ogg_opus** — [#6749](https://github.com/livekit/agents/pull/6749) 将 avatar 插件 WebSocket 默认格式从 `pcm_s16le` 改为 `ogg_opus`（显式传参或 `SPATIUS_AUDIO_FORMAT` 环境变量可覆盖）。影响：降低带宽与 hop 延迟，未设环境变量的部署行为将变化。
+
+- **Azure TTS telemetry 模型标识改进** — [#6775](https://github.com/livekit/agents/pull/6775) 将硬编码 `unknown` 替换为 `{endpoint|region}:{voice}` 格式（关闭 [#6760](https://github.com/livekit/agents/issues/6760)），仅影响可观测性/计费归因，新增 `tests/test_plugin_azure_tts.py`。upstream 当日 **9** 个 commit 合入，`main` HEAD 仍为 **1.6.9**（[#6753](https://github.com/livekit/agents/pull/6753)），无新版本发布。
+
+---
+
+## Watchlist
+
+1. **Voice 生命周期仍有未合入修复** — [#6745](https://github.com/livekit/agents/pull/6745)（playout 启动时挂起 pending replies）8 月 10 日仍有推送；堆叠在 #6728 上的 [#6757](https://github.com/livekit/agents/pull/6757)（替换 audio sink 前 flush 活跃段，AGT-3250）已于同日 **关闭未合并**。#6728 已合入但 #6757 未跟进，sink 替换场景回归风险仍在。
+
+2. **#6756 ChatItem proto 序列化统一仍未合入** — 合入后将改变 RemoteSession message `content` 格式与 timestamp 精度，需确认 livekit-cli 与 telemetry 管道兼容性；`MetricsReport.playback_latency` 仍无 proto 字段。
+
+3. **Fork 落后 upstream 419 commits** — `origin/main` 未同步本周 voice 打断栈、VAD 内存修复与 xAI/Spatius 默认变更；升级前建议对齐 upstream，并验证 Spatius 音频格式与 xAI 默认模型是否符合预期。
